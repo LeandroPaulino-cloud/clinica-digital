@@ -1,0 +1,2 @@
+# Amostras de extrato: manter os bytes exatos (acentuação Windows-1252 e quebras CRLF dos bancos)
+*.ofx binary

@@ -15,7 +15,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "e2e": "playwright test",
-    "validar-planilhas": "node scripts/validar_planilhas.mjs"
+    "validar-planilhas": "vitest run tests/planilhas.test.ts"
   },
   "dependencies": {
     "@tesseract.js-data/por": "1.0.0",

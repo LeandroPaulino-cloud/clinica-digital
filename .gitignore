@@ -1,10 +1,10 @@
 # Dados reais da clínica: NUNCA entram no Git (LGPD)
-dados/
+/dados/
 *.db
 *.sqlite
-backups/
-Backups/
-Planilhas Clinica/
+/backups/
+/Backups/
+/Planilhas Clinica/
 
 # Dependências e saídas
 node_modules/

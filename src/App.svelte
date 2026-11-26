@@ -6,12 +6,14 @@
   import { app, iniciar, irPara } from "./estado.svelte";
   import { registrarServiceWorker } from "./plataforma/atualizacao";
   import Configuracoes from "./telas/Configuracoes.svelte";
+  import ImportarExtrato from "./telas/ImportarExtrato.svelte";
   import Inicio from "./telas/Inicio.svelte";
   import NavegadorNaoSuportado from "./telas/NavegadorNaoSuportado.svelte";
   import PrimeiroUso from "./telas/PrimeiroUso.svelte";
 
   const TITULOS: Record<string, string> = {
     "primeiro-uso": "Primeiro uso", inicio: "Início", configuracoes: "Configurações", "nao-suportado": "Navegador",
+    "importar-extrato": "Importar extrato",
   };
 
   onMount(() => {
@@ -26,13 +28,13 @@
 
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
-<FaixaEmpresa empresa={app.tela === "inicio" || app.tela === "configuracoes" ? app.ativa : null}>
+<FaixaEmpresa empresa={["inicio", "configuracoes", "importar-extrato"].includes(app.tela) ? app.ativa : null}>
   {#snippet direita()}
     {#if app.tela === "inicio"}
       <button type="button" class="botao secundario" onclick={() => irPara("configuracoes")}>
         <span class="icone" aria-hidden="true">⚙</span> Configurações
       </button>
-    {:else if app.tela === "configuracoes"}
+    {:else if app.tela === "configuracoes" || app.tela === "importar-extrato"}
       <button type="button" class="botao secundario" onclick={() => irPara("inicio")}>
         <span class="icone" aria-hidden="true">←</span> Voltar ao início
       </button>
@@ -51,6 +53,8 @@
     <Inicio />
   {:else if app.tela === "configuracoes"}
     <Configuracoes />
+  {:else if app.tela === "importar-extrato"}
+    <ImportarExtrato />
   {:else}
     <div class="conteudo">
       <h1>Não foi possível abrir o app</h1>

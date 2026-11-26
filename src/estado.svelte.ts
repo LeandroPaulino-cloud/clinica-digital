@@ -10,7 +10,8 @@ import { Sincronizador, type EstadoSinc } from "./pasta/sincronizar";
 import { armazenamentoPersistente } from "./plataforma/armazenamento";
 import { verificarNavegador, type InfoNavegador } from "./plataforma/navegador";
 
-export type Tela = "carregando" | "nao-suportado" | "primeiro-uso" | "inicio" | "configuracoes" | "erro";
+export type Tela = "carregando" | "nao-suportado" | "primeiro-uso" | "inicio" | "configuracoes" | "importar-extrato"
+  | "erro";
 
 export const clinica = new Clinica(new BancoClinica());
 export const sincronizador = new Sincronizador(clinica);
@@ -26,7 +27,11 @@ export const app = $state({
   sinc: sincronizador.estado as EstadoSinc,
   persistente: null as boolean | null,
   erro: "",
+  /** Aumenta a cada gravação de dados: as telas usam para recarregar resumos e listas. */
+  versaoDados: 0,
 });
+
+clinica.aoGravar(() => { app.versaoDados++; });
 
 sincronizador.aoMudar((e) => {
   app.sinc = e;

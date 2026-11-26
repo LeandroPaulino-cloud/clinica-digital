@@ -136,13 +136,14 @@ button { font: inherit; }
   padding: 18px 22px; border-radius: var(--raio); border: 3px solid var(--aviso-borda); background: var(--aviso-fundo);
 }
 .aviso .texto { font-size: 1.1rem; font-weight: 600; flex: 1 1 420px; }
+.aviso.coluna .texto { flex: 0 0 auto; } /* em caixa vertical, a "largura mínima" viraria altura */
 .aviso.erro { border-color: var(--erro); background: #fde8ec; }
 .aviso.ok { border-color: var(--sucesso); background: #e5f4ea; }
 
 .notificacoes {
-  /* embaixo: nunca cobre a faixa da empresa ativa, que fica sempre visível no topo */
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 50;
-  display: flex; flex-direction: column; gap: 10px; width: min(760px, calc(100% - 32px));
+  /* canto superior direito, logo abaixo da faixa: não cobre a faixa da empresa nem os botões de ação */
+  position: fixed; top: 144px; right: 24px; z-index: 50;
+  display: flex; flex-direction: column; gap: 10px; width: min(480px, calc(100% - 48px));
 }
 .notificacao {
   display: flex; justify-content: space-between; align-items: center; gap: 16px;

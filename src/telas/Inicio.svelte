@@ -5,7 +5,7 @@
   import SeletorEmpresas from "../componentes/SeletorEmpresas.svelte";
   import type { ResumoMes } from "../dados/clinica";
   import type { Empresa } from "../dados/db";
-  import { app, clinica, trocarEmpresa } from "../estado.svelte";
+  import { app, clinica, irPara, trocarEmpresa } from "../estado.svelte";
   import { formatarDinheiro } from "../regras/validacao";
   import { lembreteVencido, PREF_ULTIMO_LEMBRETE } from "./lembretes";
 
@@ -20,7 +20,7 @@
 
   $effect(() => {
     const id = app.ativa?.id;
-    void app.sinc.ultimaVez; // recarrega o resumo depois de cada gravação
+    void app.versaoDados; // recarrega o resumo depois de cada gravação
     if (id) void clinica.resumoMes(id, competencia).then((r) => { resumo = r; });
   });
 
@@ -79,13 +79,14 @@
   </section>
 
   <section class="coluna" aria-labelledby="titulo-importar">
-    <h2 id="titulo-importar">Importar <span class="selo-breve" id="em-breve">Em breve</span></h2>
+    <h2 id="titulo-importar">Importar</h2>
     <div class="linha">
-      <button type="button" class="botao grande" aria-disabled="true" aria-describedby="em-breve" onclick={emBreve}>
+      <button type="button" class="botao grande" onclick={() => irPara("importar-extrato")}>
         <span class="icone" aria-hidden="true">🏦</span> Importar extrato (.ofx)
       </button>
       <button type="button" class="botao grande" aria-disabled="true" aria-describedby="em-breve" onclick={emBreve}>
         <span class="icone" aria-hidden="true">🧾</span> Importar print de nota
+        <span class="selo-breve" id="em-breve">Em breve</span>
       </button>
     </div>
   </section>

@@ -3,11 +3,13 @@
 //
 // A janela "Escolher pasta" do Windows não pode ser automatizada. No lugar dela, os testes usam
 // uma pasta interna do navegador (OPFS), que tem a mesma API de arquivos que a pasta real.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
+
+import { apagarPerfil } from "./ajuda";
 
 const URL_APP = "http://localhost:4174/clinica-digital/";
 
@@ -77,7 +79,8 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
     await expect(pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ.*empresa ativa/ }))
       .toHaveAttribute("aria-pressed", "true");
     expect(await pagina.locator(".faixa").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(corAntes);
-    await expect(pagina.getByRole("button", { name: "Importar extrato (.ofx)" })).toHaveAttribute("aria-disabled", "true");
+    await expect(pagina.getByRole("button", { name: /Importar print de nota/ })).toHaveAttribute("aria-disabled", "true");
+    await expect(pagina.getByRole("button", { name: "Importar extrato (.ofx)" })).not.toHaveAttribute("aria-disabled");
 
     // a política de segurança bloqueia qualquer envio para fora do site
     const bloqueado = await pagina.evaluate(async () => {
@@ -122,7 +125,7 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
     expect(externos).toEqual([]);
     await contexto.close();
   } finally {
-    rmSync(perfil, { recursive: true, force: true });
+    apagarPerfil(perfil);
   }
 });
 

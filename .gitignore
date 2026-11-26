@@ -1,0 +1,23 @@
+# Dados reais da clínica: NUNCA entram no Git (LGPD)
+dados/
+*.db
+*.sqlite
+backups/
+Backups/
+Planilhas Clinica/
+
+# Dependências e saídas
+node_modules/
+dist/
+public/ocr/
+test-results/
+playwright-report/
+.playwright/
+
+# Restos da versão desktop (branch fase1-desktop), que continuam no disco
+.venv/
+vendor/
+build/
+saida/
+.pytest_cache/
+__pycache__/

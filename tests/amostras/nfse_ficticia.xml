@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.00">
+  <infNFSe Id="NFS35503082112223330001810000000000004571126">
+    <xLocEmi>São Paulo</xLocEmi>
+    <nNFSe>457</nNFSe>
+    <dhProc>2026-11-12T10:15:32-03:00</dhProc>
+    <emit><CNPJ>11222333000181</CNPJ><xNome>Clinica Sorriso Centro</xNome></emit>
+    <valores><vLiq>350.00</vLiq></valores>
+    <DPS versao="1.00">
+      <infDPS Id="DPS355030821122233300018100001000000000000457">
+        <dhEmi>2026-11-12T10:10:00-03:00</dhEmi>
+        <dCompet>2026-11-10</dCompet>
+        <prest><CNPJ>11222333000181</CNPJ></prest>
+        <toma><CPF>41832976050</CPF><xNome>CARLOS EDUARDO LIMA</xNome></toma>
+        <serv><cServ><cTribNac>041201</cTribNac><xDescServ>Restauracao em resina - dente 26</xDescServ></cServ></serv>
+        <valores><vServPrest><vServ>350.00</vServ></vServPrest></valores>
+      </infDPS>
+    </DPS>
+  </infNFSe>
+</NFSe>

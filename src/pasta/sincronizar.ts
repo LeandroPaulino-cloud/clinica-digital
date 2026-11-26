@@ -159,10 +159,29 @@ export async function listarBackupsDaPasta(pasta: FileSystemDirectoryHandle): Pr
   return ordenarBackups(await listarArquivos(pasta, SUBPASTA_BACKUPS));
 }
 
-/** Restaura um backup da pasta. Antes, guarda o estado atual como "antes de restaurar" (se houver dados). */
-export async function restaurarDaPasta(clinica: Clinica, pasta: FileSystemDirectoryHandle, nome: string): Promise<void> {
-  const backup = lerBackupDeTexto(await lerArquivo(pasta, nome, SUBPASTA_BACKUPS)); // valida antes de mexer
-  if (await clinica.configurado()) await gravarBackupNaPasta(clinica, pasta, "antes-de-restaurar");
+export interface BackupsEncontrados {
+  backups: InfoBackup[];
+  /** "Backups" quando estão na subpasta da pasta de trabalho; null quando estão direto na pasta escolhida
+   *  (a pessoa escolheu a própria subpasta Backups ou uma cópia num pendrive). */
+  dentroDe: string | null;
+}
+
+/** Procura backups na subpasta "Backups" e, se não houver, direto na pasta escolhida. */
+export async function encontrarBackups(pasta: FileSystemDirectoryHandle): Promise<BackupsEncontrados> {
+  const naSubpasta = await listarBackupsDaPasta(pasta);
+  if (naSubpasta.length) return { backups: naSubpasta, dentroDe: SUBPASTA_BACKUPS };
+  return { backups: ordenarBackups(await listarArquivos(pasta)), dentroDe: null };
+}
+
+/** Restaura um backup. Antes, se já houver dados, guarda o estado atual como "antes de restaurar"
+ *  na pasta de trabalho (ou, se não houver, na própria pasta de origem). */
+export async function restaurarDaPasta(clinica: Clinica, origem: FileSystemDirectoryHandle, nome: string,
+  opcoes: { dentroDe?: string | null; pastaTrabalho?: FileSystemDirectoryHandle | null } = {}): Promise<void> {
+  const dentroDe = opcoes.dentroDe === undefined ? SUBPASTA_BACKUPS : opcoes.dentroDe;
+  const backup = lerBackupDeTexto(await lerArquivo(origem, nome, dentroDe)); // valida antes de mexer
+  if (await clinica.configurado()) {
+    await gravarBackupNaPasta(clinica, opcoes.pastaTrabalho ?? origem, "antes-de-restaurar");
+  }
   await restaurarBackup(clinica.db, backup);
   clinica.avisarGravacao();
 }

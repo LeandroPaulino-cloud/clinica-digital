@@ -33,6 +33,7 @@ function politicaDeSeguranca(): Plugin {
 
 export default defineConfig({
   base,
+  define: { __VERSAO__: JSON.stringify(process.env.npm_package_version ?? "dev") },
   plugins: [
     politicaDeSeguranca(),
     svelte(),
@@ -80,6 +81,7 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: false,
+    chunkSizeWarningLimit: 1000, // o ExcelJS é grande, mas só carrega quando a primeira planilha é gerada
   },
   test: {
     include: ["tests/**/*.test.ts"],

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { exportarBackup } from "../src/dados/backup";
 import { estadoDaPasta, guardarPasta, reconectarPasta, SUBPASTA_BACKUPS } from "../src/pasta/pasta";
-import { listarBackupsDaPasta, restaurarDaPasta, Sincronizador } from "../src/pasta/sincronizar";
+import { encontrarBackups, listarBackupsDaPasta, restaurarDaPasta, Sincronizador } from "../src/pasta/sincronizar";
 import { clinicaConfigurada, EMPRESA_1, EMPRESA_2, lanc, novaClinica } from "./ajuda";
 import { PastaFalsa } from "./pasta_falsa";
 
@@ -138,5 +138,29 @@ describe("restaurar a partir do backup da pasta", () => {
     await w.close();
     await expect(restaurarDaPasta(c, pasta.comoHandle(), nome)).rejects.toThrow("não é um backup");
     expect(await c.configurado()).toBe(true);
+  });
+});
+
+describe("encontrar backups", () => {
+  it("acha na subpasta Backups ou direto na pasta escolhida (cópia no pendrive)", async () => {
+    const { c, pasta, sinc } = await preparar();
+    await c.salvarEmpresas([EMPRESA_1, EMPRESA_2]);
+    await sinc.sincronizar();
+    const naTrabalho = await encontrarBackups(pasta.comoHandle());
+    expect(naTrabalho.dentroDe).toBe(SUBPASTA_BACKUPS);
+    expect(naTrabalho.backups).toHaveLength(1);
+
+    const subpastaBackups = (await pasta.getDirectoryHandle(SUBPASTA_BACKUPS)) as unknown as PastaFalsa;
+    const direto = await encontrarBackups(subpastaBackups.comoHandle());
+    expect(direto.dentroDe).toBeNull();
+    expect(direto.backups).toHaveLength(1);
+
+    const nova = novaClinica();
+    await restaurarDaPasta(nova, subpastaBackups.comoHandle(), direto.backups[0]!.nome, { dentroDe: null });
+    expect(await nova.configurado()).toBe(true);
+  });
+
+  it("pasta sem backups", async () => {
+    expect((await encontrarBackups(new PastaFalsa().comoHandle())).backups).toEqual([]);
   });
 });

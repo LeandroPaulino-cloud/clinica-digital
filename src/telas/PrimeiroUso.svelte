@@ -103,6 +103,3 @@
   {/if}
 </div>
 
-<style>
-  h1:focus { outline: none; }
-</style>

@@ -53,6 +53,9 @@ p { margin: 0 0 0.75rem; }
   border-radius: 10px;
 }
 
+/* títulos que recebem o foco por programa (para o leitor de tela) não são clicáveis: sem contorno */
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none !important; }
+
 .pular {
   position: absolute; left: 12px; top: -100px; z-index: 100;
   background: #fff; color: var(--texto); padding: 12px 18px; border-radius: 10px; border: 3px solid var(--azul);
@@ -137,7 +140,8 @@ button { font: inherit; }
 .aviso.ok { border-color: var(--sucesso); background: #e5f4ea; }
 
 .notificacoes {
-  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 50;
+  /* embaixo: nunca cobre a faixa da empresa ativa, que fica sempre visível no topo */
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 50;
   display: flex; flex-direction: column; gap: 10px; width: min(760px, calc(100% - 32px));
 }
 .notificacao {

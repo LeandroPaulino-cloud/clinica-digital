@@ -7,7 +7,8 @@
  */
 
 import { cnpjValido, formatarCnpj, soAlfanum } from "../regras/validacao";
-import { type BancoClinica, type Empresa, type LancamentoExtrato, type Nota, type OrigemNota, type Posicao } from "./db";
+import { type BancoClinica, type Empresa, type Importacao, type LancamentoExtrato, type Nota, type OrigemNota,
+  type Posicao } from "./db";
 import { calcularChavesDedup } from "./dedup";
 
 export const QUANTIDADE_EMPRESAS = 2;
@@ -22,6 +23,17 @@ export interface ResumoImportacao {
   novos: number;
   jaExistiam: number;
   mensagem: string;
+  /** Id da importação registrada (para poder desfazer). */
+  importacaoId: number;
+}
+
+export interface OrigemExtrato {
+  banco?: string | null;
+  conta?: string | null;
+  arquivo?: string | null;
+  hash?: string | null;
+  inicio?: string | null;
+  fim?: string | null;
 }
 
 export interface ResumoMes {
@@ -136,8 +148,7 @@ export class Clinica {
 
   // ------------------------------------------------------------------ extrato
   /** Grava lançamentos do extrato. Os que já existiam são contados, nunca descartados em silêncio. */
-  async inserirExtrato(empresaId: number, lancamentos: NovoLancamento[],
-    origem: { banco?: string | null; conta?: string | null; arquivo?: string | null; hash?: string | null } = {})
+  async inserirExtrato(empresaId: number, lancamentos: NovoLancamento[], origem: OrigemExtrato = {})
     : Promise<ResumoImportacao> {
     for (const l of lancamentos) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(l.data ?? "")) throw new DadosInvalidos(`Data inválida no extrato: ${l.data}`);
@@ -145,8 +156,14 @@ export class Clinica {
     }
     const chaves = await calcularChavesDedup(lancamentos, origem.banco, origem.conta);
     let novos = 0;
-    await this.db.transaction("rw", this.db.extrato, async () => {
+    let importacaoId = 0;
+    await this.db.transaction("rw", this.db.extrato, this.db.importacoes, async () => {
       const t = agora();
+      importacaoId = await this.db.importacoes.add({
+        empresaId, tipo: "ofx", arquivo: origem.arquivo ?? null, hashArquivo: origem.hash ?? null,
+        banco: origem.banco ?? null, conta: origem.conta ?? null, inicio: origem.inicio ?? null, fim: origem.fim ?? null,
+        novos: 0, jaExistiam: 0, criadoEm: t, desfeitaEm: null,
+      });
       for (const [posicao, l] of lancamentos.entries()) {
         const chaveDedup = chaves[posicao]!;
         const existe = await this.db.extrato.where("[empresaId+chaveDedup]").equals([empresaId, chaveDedup]).count();
@@ -155,22 +172,77 @@ export class Clinica {
           empresaId, competencia: l.data.slice(0, 7), data: l.data, descricao: l.descricao ?? null,
           valorCentavos: l.valorCentavos, tipo: l.tipo ?? null, fitid: l.fitid ?? null,
           banco: origem.banco ?? null, conta: origem.conta ?? null, chaveDedup, posicaoNoArquivo: posicao,
-          arquivoOrigem: origem.arquivo ?? null, hashArquivo: origem.hash ?? null, importadoEm: t,
+          arquivoOrigem: origem.arquivo ?? null, hashArquivo: origem.hash ?? null, importadoEm: t, importacaoId,
         };
         await this.db.extrato.add(registro);
         novos++;
       }
+      await this.db.importacoes.update(importacaoId, { novos, jaExistiam: lancamentos.length - novos });
     });
     const jaExistiam = lancamentos.length - novos;
     if (novos) this.avisarGravacao([empresaId]);
-    return { novos, jaExistiam, mensagem: mensagemImportacao(novos, jaExistiam) };
+    return { novos, jaExistiam, mensagem: mensagemImportacao(novos, jaExistiam), importacaoId };
+  }
+
+  // ------------------------------------------------------------------ importações
+  /** Outra empresa que já recebeu lançamentos desta conta bancária (proteção contra importar na empresa errada). */
+  async empresaQueUsaConta(empresaId: number, banco: string | null, conta: string | null): Promise<Empresa | null> {
+    if (!conta) return null;
+    const outra = await this.db.importacoes
+      .filter((i) => i.tipo === "ofx" && !i.desfeitaEm && i.novos > 0 && i.empresaId !== empresaId
+        && i.conta === conta && (i.banco ?? null) === (banco ?? null))
+      .first();
+    return outra ? ((await this.db.empresas.get(outra.empresaId)) ?? null) : null;
+  }
+
+  /** Importações anteriores deste mesmo arquivo (mesma impressão digital). */
+  async importacoesDoArquivo(hash: string): Promise<Importacao[]> {
+    return (await this.db.importacoes.where("hashArquivo").equals(hash).toArray()).filter((i) => !i.desfeitaEm);
+  }
+
+  async importacoes(empresaId: number): Promise<Importacao[]> {
+    return (await this.db.importacoes.where("empresaId").equals(empresaId).toArray())
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || (b.id ?? 0) - (a.id ?? 0));
+  }
+
+  /**
+   * Desfaz uma importação: apaga os lançamentos e notas que vieram dela e marca a importação como desfeita.
+   *
+   * Cuidado com extratos que se sobrepõem: se depois foi importado outro extrato da MESMA conta cujo período
+   * cobre a data de um lançamento, esse lançamento também estava no outro arquivo (lá ele foi contado como
+   * "já existia"). Então ele não é apagado: passa a pertencer à importação posterior.
+   */
+  async desfazerImportacao(importacaoId: number): Promise<{ lancamentos: number; mantidos: number; notas: number }> {
+    const imp = await this.db.importacoes.get(importacaoId);
+    if (!imp) throw new DadosInvalidos("Importação não encontrada.");
+    if (imp.desfeitaEm) return { lancamentos: 0, mantidos: 0, notas: 0 };
+    let lancamentos = 0, mantidos = 0, notas = 0;
+    await this.db.transaction("rw", this.db.extrato, this.db.notas, this.db.importacoes, async () => {
+      const posteriores = (await this.db.importacoes.where("empresaId").equals(imp.empresaId).toArray())
+        .filter((i) => i.id! > importacaoId && !i.desfeitaEm && i.tipo === "ofx" && i.conta === imp.conta
+          && (i.banco ?? null) === (imp.banco ?? null) && i.inicio && i.fim);
+      for (const l of await this.db.extrato.where("importacaoId").equals(importacaoId).toArray()) {
+        const cobre = posteriores.find((i) => i.inicio! <= l.data && l.data <= i.fim!);
+        if (cobre) {
+          await this.db.extrato.update(l.id!, { importacaoId: cobre.id! });
+          mantidos++;
+        } else {
+          await this.db.extrato.delete(l.id!);
+          lancamentos++;
+        }
+      }
+      notas = await this.db.notas.where("importacaoId").equals(importacaoId).delete();
+      await this.db.importacoes.update(importacaoId, { desfeitaEm: agora() });
+    });
+    this.avisarGravacao([imp.empresaId]);
+    return { lancamentos, mantidos, notas };
   }
 
   // ------------------------------------------------------------------ notas
   async inserirNota(empresaId: number, nota: {
     nome?: string | null; cpf?: string | null; data: string; formaPagamento?: string | null; valorCentavos: number;
   }, origem: OrigemNota, extras: Partial<Pick<Nota, "numeroNota" | "arquivoOrigem" | "hashArquivo" | "confiancaOcr"
-    | "conferido">> = {}): Promise<number> {
+    | "conferido" | "importacaoId">> = {}): Promise<number> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nota.data ?? "") || !Number.isInteger(nota.valorCentavos)) {
       throw new DadosInvalidos("A nota precisa ter data e valor total.");
     }
@@ -180,7 +252,7 @@ export class Clinica {
       formaPagamento: nota.formaPagamento ?? null, valorCentavos: nota.valorCentavos, origem,
       numeroNota: extras.numeroNota ?? null, arquivoOrigem: extras.arquivoOrigem ?? null,
       hashArquivo: extras.hashArquivo ?? null, confiancaOcr: extras.confiancaOcr ?? null,
-      conferido: extras.conferido ?? false, criadoEm: t, atualizadoEm: t,
+      conferido: extras.conferido ?? false, criadoEm: t, atualizadoEm: t, importacaoId: extras.importacaoId ?? null,
     });
     this.avisarGravacao([empresaId]);
     return id;

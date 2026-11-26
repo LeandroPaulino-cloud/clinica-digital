@@ -7,13 +7,17 @@
  * - exatamente 2 empresas (posições 1 e 2), CNPJ válido e diferente;
  * - extrato com chave_dedup única por empresa (ver dedup.ts).
  *
- * Para mudar o esquema: crie this.version(2) com a migração e aumente VERSAO_ESQUEMA.
+ * Para mudar o esquema: crie this.version(N) com a migração e aumente VERSAO_ESQUEMA.
+ *
+ * Histórico do esquema:
+ * - v1: empresas, extrato, notas, preferencias.
+ * - v2: tabela importacoes; extrato e notas guardam importacaoId (para desfazer uma importação).
  */
 
 import Dexie, { type Table } from "dexie";
 
 export const NOME_BANCO = "clinica-digital";
-export const VERSAO_ESQUEMA = 1;
+export const VERSAO_ESQUEMA = 2;
 
 export type Posicao = 1 | 2;
 
@@ -43,6 +47,8 @@ export interface LancamentoExtrato {
   arquivoOrigem: string | null;
   hashArquivo: string | null;
   importadoEm: string;
+  /** Importação de onde veio (null para dados de antes da v2). */
+  importacaoId: number | null;
 }
 
 export type OrigemNota = "print" | "xml" | "manual";
@@ -64,6 +70,27 @@ export interface Nota {
   conferido: boolean;
   criadoEm: string;
   atualizadoEm: string;
+  importacaoId: number | null;
+}
+
+export type TipoImportacao = "ofx" | "print" | "pdf" | "xml";
+
+/** Uma importação (um arquivo de extrato, um print ou um XML), para mostrar o histórico e poder desfazer. */
+export interface Importacao {
+  id?: number;
+  empresaId: number;
+  tipo: TipoImportacao;
+  arquivo: string | null;
+  hashArquivo: string | null;
+  banco: string | null;
+  conta: string | null;
+  /** Período coberto (AAAA-MM-DD), quando o arquivo informa. */
+  inicio: string | null;
+  fim: string | null;
+  novos: number;
+  jaExistiam: number;
+  criadoEm: string;
+  desfeitaEm: string | null;
 }
 
 export interface Preferencia {
@@ -76,6 +103,7 @@ export class BancoClinica extends Dexie {
   extrato!: Table<LancamentoExtrato, number>;
   notas!: Table<Nota, number>;
   preferencias!: Table<Preferencia, string>;
+  importacoes!: Table<Importacao, number>;
 
   constructor(nome = NOME_BANCO) {
     super(nome);
@@ -84,6 +112,14 @@ export class BancoClinica extends Dexie {
       extrato: "++id, empresaId, [empresaId+competencia], &[empresaId+chaveDedup]",
       notas: "++id, empresaId, [empresaId+competencia]",
       preferencias: "chave",
+    });
+    this.version(2).stores({
+      extrato: "++id, empresaId, [empresaId+competencia], &[empresaId+chaveDedup], importacaoId",
+      notas: "++id, empresaId, [empresaId+competencia], importacaoId",
+      importacoes: "++id, empresaId, hashArquivo",
+    }).upgrade(async (tx) => {
+      await tx.table("extrato").toCollection().modify((l: LancamentoExtrato) => { l.importacaoId ??= null; });
+      await tx.table("notas").toCollection().modify((n: Nota) => { n.importacaoId ??= null; });
     });
   }
 }

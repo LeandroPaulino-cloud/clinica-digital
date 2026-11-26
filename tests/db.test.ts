@@ -10,7 +10,7 @@ describe("esquema", () => {
   it("cria as tabelas na versão atual", async () => {
     const c = novaClinica();
     await c.db.open();
-    expect(c.db.tables.map((t) => t.name).sort()).toEqual(["empresas", "extrato", "notas", "preferencias"]);
+    expect(c.db.tables.map((t) => t.name).sort()).toEqual(["empresas", "extrato", "importacoes", "notas", "preferencias"]);
     expect(c.db.verno).toBe(VERSAO_ESQUEMA);
     const indices = c.db.extrato.schema.indexes.map((i) => i.name);
     expect(indices).toContain("[empresaId+chaveDedup]");

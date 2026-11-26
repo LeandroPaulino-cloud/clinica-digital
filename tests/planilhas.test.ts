@@ -16,16 +16,16 @@ const empresa: Empresa = { id: 1, posicao: 1, nome: "Consultório Exemplo Centro
 const extrato: LancamentoExtrato[] = [
   { id: 2, empresaId: 1, competencia: "2026-11", data: "2026-11-05", descricao: "PAG BOLETO ENERGIA", valorCentavos: -18990,
     tipo: "DEBIT", fitid: "F2", banco: "341", conta: "12345-6", chaveDedup: "b", posicaoNoArquivo: 1,
-    arquivoOrigem: "extrato.ofx", hashArquivo: null, importadoEm: "" },
+    arquivoOrigem: "extrato.ofx", hashArquivo: null, importadoEm: "", importacaoId: null },
   { id: 1, empresaId: 1, competencia: "2026-11", data: "2026-11-03", descricao: "PIX RECEBIDO ANA TESTE", valorCentavos: 35000,
     tipo: "CREDIT", fitid: "F1", banco: "341", conta: "12345-6", chaveDedup: "a", posicaoNoArquivo: 0,
-    arquivoOrigem: "extrato.ofx", hashArquivo: null, importadoEm: "" },
+    arquivoOrigem: "extrato.ofx", hashArquivo: null, importadoEm: "", importacaoId: null },
 ];
 
 const notas: Nota[] = [
   { id: 1, empresaId: 1, competencia: "2026-11", nome: "Joana Teste da Silva", cpf: "529.982.247-25", data: "2026-11-12",
     formaPagamento: "Pix", valorCentavos: 123450, origem: "print", numeroNota: "457", arquivoOrigem: null,
-    hashArquivo: null, confiancaOcr: 95, conferido: true, criadoEm: "", atualizadoEm: "" },
+    hashArquivo: null, confiancaOcr: 95, conferido: true, criadoEm: "", atualizadoEm: "", importacaoId: null },
 ];
 
 async function abrir(buffer: ArrayBuffer) {

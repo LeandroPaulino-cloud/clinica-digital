@@ -1,3 +1,7 @@
+<script lang="ts">
+  const titulo = "Clínica Digital";
+</script>
+
 <main>
-  <h1>Clínica Digital</h1>
+  <h1>{titulo}</h1>
 </main>

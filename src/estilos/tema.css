@@ -26,7 +26,8 @@
 
 * { box-sizing: border-box; }
 
-html { font-size: 20px; }
+/* a faixa do topo é fixa: ao navegar com Tab, o item focado não pode ficar escondido atrás dela */
+html { font-size: 20px; scroll-padding-top: 150px; }
 
 body {
   margin: 0;

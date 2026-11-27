@@ -12,12 +12,15 @@
   import Trash from "@lucide/svelte/icons/trash";
   import Undo2 from "@lucide/svelte/icons/undo-2";
   import CampoConferir from "../componentes/CampoConferir.svelte";
+  import CampoEscolha from "../componentes/CampoEscolha.svelte";
   import Confirmar from "../componentes/Confirmar.svelte";
   import EscolherForma from "../componentes/EscolherForma.svelte";
   import type { ResumoMes } from "../dados/clinica";
-  import type { Importacao, LancamentoExtrato, Nota, TipoImportacao } from "../dados/db";
+  import { type Importacao, type LancamentoExtrato, NOMES_RECEBIMENTO, NOMES_SITUACAO, type Nota,
+    type TipoImportacao } from "../dados/db";
   import { app, clinica, irPara } from "../estado.svelte";
-  import { formularioDaNotaGravada, type FormularioNota, validarFormulario } from "../importar/nota";
+  import { formularioDaNotaGravada, type FormularioNota, OPCOES_RECEBIMENTO, OPCOES_SITUACAO, validarFormulario }
+    from "../importar/nota";
   import { nomeDoMes, nomeDoMesTitulo } from "../regras/meses";
   import type { CampoNota } from "../regras/nota_texto";
   import { cnpjValido, cpfValido, formatarCnpj, formatarCpf, formatarData, formatarDinheiro, formatarValor,
@@ -227,14 +230,16 @@
           <div class="tabela-rolavel">
             <table class="tabela">
               <thead><tr><th scope="col">Data</th><th scope="col">Paciente</th><th scope="col">CPF</th>
-                <th scope="col">Forma</th><th scope="col" class="num">Valor</th><th scope="col">Nº</th>
-                <th scope="col">Origem</th><th scope="col"><span class="visualmente-escondido">Ações</span></th></tr></thead>
+                <th scope="col">Forma</th><th scope="col" class="num">Valor</th><th scope="col">Recebimento</th>
+                <th scope="col">Situação</th><th scope="col">Origem</th><th scope="col"><span class="visualmente-escondido">Ações</span></th></tr></thead>
               <tbody>
                 {#each notas as n (n.id)}
                   <tr>
                     <td class="tabular">{formatarData(n.data)}</td><td>{n.nome ?? "—"}</td><td class="sem-quebra tabular">{n.cpf ?? "—"}</td>
                     <td>{n.formaPagamento ?? "—"}</td><td class="num">{formatarDinheiro(n.valorCentavos)}</td>
-                    <td class="tabular">{n.numeroNota ?? ""}</td><td><span class="etiqueta">{ORIGENS[n.origem]}</span></td>
+                    <td>{#if n.recebimento}<span class={`etiqueta ${n.recebimento}`}>{NOMES_RECEBIMENTO[n.recebimento]}</span>{:else}—{/if}</td>
+                    <td>{#if n.situacao}<span class={`etiqueta ${n.situacao}`}>{NOMES_SITUACAO[n.situacao]}</span>{:else}—{/if}</td>
+                    <td><span class="etiqueta">{ORIGENS[n.origem]}</span></td>
                     <td class="acoes-linha">
                       <button type="button" class="botao fantasma so-icone pequeno" title="Corrigir"
                         aria-label={`Corrigir a nota de ${n.nome ?? "paciente sem nome"}`} onclick={() => corrigir(n)}>
@@ -305,6 +310,13 @@
     <CampoConferir id="editar-valor" rotulo="Valor total (R$)" bind:valor={form.valor} erro={erroDe("valor")}
       teclado="decimal" aoSair={() => saiu("valor")} />
     <EscolherForma bind:valor={form.forma} erro={erroDe("formaPagamento")} prefixo="editar-forma" />
+    <div class="duas-editar">
+      <CampoEscolha id="editar-recebimento" rotulo="Recebimento" bind:valor={form.recebimento} vazio="Não informado"
+        opcoes={OPCOES_RECEBIMENTO} />
+      <CampoEscolha id="editar-situacao" rotulo="Situação da nota" bind:valor={form.situacao} vazio="Não informada"
+        opcoes={OPCOES_SITUACAO} />
+    </div>
+    <CampoConferir id="editar-descricao" rotulo="Descrição do serviço" bind:valor={form.descricao} />
     <CampoConferir id="editar-numero" rotulo="Número da nota (se tiver)" bind:valor={form.numero} teclado="numeric" />
     {#if erroEditar}<p class="aviso erro" role="alert">{erroEditar}</p>{/if}
     <div style="display: flex; gap: 16px; justify-content: flex-end; flex-wrap: wrap">
@@ -356,6 +368,11 @@
     background: #eef0f3; color: var(--texto-2);
   }
   .vazio-aba { padding: 24px 20px; margin: 0; }
+  .etiqueta.a-receber { background: #e8f0fd; color: #1d4ed8; }
+  .etiqueta.recebido, .etiqueta.autorizada { background: var(--sucesso-suave); color: var(--sucesso); }
+  .etiqueta.processando { background: var(--aviso-suave); color: var(--aviso); }
+  .etiqueta.cancelada { background: var(--erro-suave); color: var(--erro); }
+  .duas-editar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .nota-aba { margin: 0; padding: 14px 20px 4px; font-size: 13px; }
   .importacoes { list-style: none; margin: 0; padding: 8px 0; }
   .importacoes li {

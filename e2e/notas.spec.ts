@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 import { DANFSE_PADRAO, type DadosDanfse, htmlDanfse } from "../tests/danfse";
+import { htmlLista } from "../tests/lista_ficticia";
 import { abrir, apagarPerfil, configurar, linhasDaPlanilha, menu } from "./ajuda";
 
 const NOTA_NORTE: DadosDanfse = {
@@ -84,7 +85,8 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Notas")).length,
       { timeout: 20_000 }).toBe(2);
     const notas = await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Notas");
-    expect(notas[1]!.slice(2)).toEqual(["Carlos Eduardo Lima", "418.329.760-50", "Pix", 350, "Print", "457", "Sim"]);
+    expect(notas[1]!.slice(2)).toEqual(["Carlos Eduardo Lima", "418.329.760-50", "Pix", 350, "", "Autorizada", "", "Print",
+      "457", "Sim"]);
 
     // ---------------------------------------------------------------- o PDF da mesma nota: repetida
     await pagina.getByRole("button", { name: "Importar mais notas" }).click();
@@ -111,7 +113,7 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Norte.xlsx", "Notas")).length,
       { timeout: 20_000 }).toBe(2);
     expect((await linhasDaPlanilha(pagina, "Consultório Exemplo Norte.xlsx", "Notas"))[1]!.slice(2)).toEqual(
-      ["Joana Teste da Silva", "529.982.247-25", "Cartão de crédito", 1250, "PDF da nota", "981", "Sim"]);
+      ["Joana Teste da Silva", "529.982.247-25", "Cartão de crédito", 1250, "", "Autorizada", "", "PDF da nota", "981", "Sim"]);
 
     // ---------------------------------------------------------------- XML com duas notas (e um arquivo que não é nota)
     await pagina.getByRole("button", { name: "Importar mais notas" }).click();
@@ -136,6 +138,62 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
       { timeout: 20_000 }).toBe(2); // só a nota do PDF
 
     // nada saiu do computador
+    expect(externos).toEqual([]);
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});
+
+test("print da lista do sistema: várias notas num print só, conferidas juntas", async () => {
+  test.setTimeout(240_000);
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-edge-"));
+  try {
+    const { contexto, pagina, externos } = await abrir(perfil);
+    await configurar(pagina);
+    const p = await contexto.newPage();
+    await p.setViewportSize({ width: 1700, height: 500 });
+    await p.setContent(htmlLista());
+    const png = await p.locator("#lista").screenshot();
+    if (process.env.CAPTURAS) writeFileSync(join(process.env.CAPTURAS, "lista-e2e.png"), png);
+    await p.close();
+
+    await menu(pagina, "Importar notas");
+    await colarPrint(pagina, png);
+    await expect(pagina.getByRole("heading", { name: "Confira as notas antes de gravar" })).toBeVisible({ timeout: 120_000 });
+    await expect(pagina.getByText(/Encontrei 3 notas neste print/)).toBeVisible();
+    const nota = (i: number) => pagina.getByRole("article", { name: `Nota ${i} de 3` });
+    await expect(nota(1).getByLabel("Paciente")).toHaveValue("Marina Exemplo Duarte");
+    await expect(nota(1).getByLabel("Valor (R$)")).toHaveValue("6.230,00");
+    await expect(nota(1).getByLabel("Data")).toHaveValue("20/11/2026");
+    await expect(nota(1).getByLabel("Forma de pagamento")).toHaveValue("Cartão de crédito");
+    await expect(nota(1).getByLabel("Recebimento")).toHaveValue("a-receber");
+    await expect(nota(1).getByLabel("Situação da nota")).toHaveValue("autorizada");
+    await expect(nota(2).getByLabel("Paciente")).toHaveValue("Otávio Teste Ramos");
+    await expect(nota(3).getByLabel("Paciente")).toHaveValue("Paula Fictícia Nunes");
+    await expect(nota(3).getByLabel("Valor (R$)")).toHaveValue("1.400,00");
+    await expect(nota(3).getByLabel("Recebimento")).toHaveValue("recebido");
+    await expect(nota(3).getByLabel("Situação da nota")).toHaveValue("processando");
+    await expect(nota(3).locator("header").getByText("Processando", { exact: true })).toBeVisible();
+    await expect(nota(1).getByRole("img", { name: "Linha 1 do print" })).toBeVisible();
+
+    // tira a 2ª nota e grava as outras duas
+    await nota(2).getByRole("checkbox", { name: "Nota 2 de 3" }).uncheck();
+    await pagina.getByRole("button", { name: "Gravar 2 notas na empresa Consultório Exemplo Centro" }).click();
+    await expect(pagina.getByRole("heading", { name: "2 notas gravadas" })).toBeVisible();
+    await expect(pagina.getByText("2 notas gravadas · 1 pulada.")).toBeVisible();
+    await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Notas"))
+      .slice(1).map((l) => [l[2], l[4], l[5], l[6], l[7], l[8]]), { timeout: 20_000 }).toEqual([
+      ["Paula Fictícia Nunes", "Pix", 1400, "Recebido", "Processando", "Tratamento Odontológico"],
+      ["Marina Exemplo Duarte", "Cartão de crédito", 6230, "A receber", "Autorizada", "Tratamento Odontológico"],
+    ]);
+
+    // o mesmo print de novo: as duas gravadas aparecem como repetidas
+    await pagina.getByRole("button", { name: "Importar mais notas" }).click();
+    await colarPrint(pagina, png);
+    await expect(pagina.getByRole("heading", { name: "Confira as notas antes de gravar" })).toBeVisible({ timeout: 120_000 });
+    await expect(nota(1).getByText(/Parece já ter sido gravada/)).toBeVisible();
+    await expect(nota(2).getByText(/Parece já ter sido gravada/)).toHaveCount(0);
     expect(externos).toEqual([]);
     await contexto.close();
   } finally {

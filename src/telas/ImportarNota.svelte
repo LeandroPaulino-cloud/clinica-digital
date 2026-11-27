@@ -14,11 +14,13 @@
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import Confirmar from "../componentes/Confirmar.svelte";
+  import CampoEscolha from "../componentes/CampoEscolha.svelte";
+  import ConferirLote, { type ResultadoLote } from "../componentes/ConferirLote.svelte";
   import EscolherForma from "../componentes/EscolherForma.svelte";
   import { cnpjFormatado, type NotaParecida } from "../dados/clinica";
   import type { Empresa } from "../dados/db";
   import { app, clinica, irPara, trocarEmpresa } from "../estado.svelte";
-  import { ACEITA_NOTA, empresaDaNota, formularioDaNota, type FormularioNota, gravarNota, lerArquivoDeNota,
+  import { ACEITA_NOTA, OPCOES_RECEBIMENTO, OPCOES_SITUACAO, empresaDaNota, formularioDaNota, type FormularioNota, gravarNota, lerArquivoDeNota,
     mensagemFormato, type NotaParaConferir, tipoDoArquivo, validarFormulario } from "../importar/nota";
   import { PdfInvalido } from "../leitura/pdf";
   import { ImagemInvalida } from "../ocr/imagem";
@@ -27,7 +29,7 @@
   import { cnpjValido, cpfValido, formatarCnpj, formatarCpf, formatarData, formatarDinheiro, formatarValor,
     parseData, parseValor } from "../regras/validacao";
 
-  type Etapa = "escolher" | "lendo" | "conferir" | "gravando" | "fim";
+  type Etapa = "escolher" | "lendo" | "conferir" | "gravando" | "conferir-lote" | "fim";
   interface Entrada { arquivo: Blob; nome: string }
   interface Concluida {
     estado: "gravada" | "pulada" | "erro" | "desfeita";
@@ -44,6 +46,8 @@
   let arquivos = $state.raw<Entrada[]>([]); // ainda não lidos
   let fila = $state.raw<NotaParaConferir[]>([]); // lidas, esperando a conferência
   let atual = $state.raw<NotaParaConferir | null>(null);
+  /** Notas de um print da lista do sistema, conferidas juntas. */
+  let lote = $state.raw<NotaParaConferir[] | null>(null);
   let concluidas = $state<Concluida[]>([]);
   let lendo = $state({ nome: "", fracao: 0, numero: 0 });
   let totalArquivos = $state(0);
@@ -147,7 +151,15 @@
   // ------------------------------------------------------------------ fila
   async function proxima() {
     limparImagens();
+    lote = null;
     const seguinte = fila[0];
+    if (seguinte?.grupo) { // várias notas do mesmo print da lista: conferência em grupo
+      lote = fila.filter((n) => n.grupo === seguinte.grupo);
+      fila = fila.filter((n) => n.grupo !== seguinte.grupo);
+      atual = null;
+      etapa = "conferir-lote";
+      return;
+    }
     if (seguinte) {
       fila = fila.slice(1);
       mostrar(seguinte);
@@ -293,7 +305,15 @@
     await pular();
   }
 
+  function terminouLote(resultados: ResultadoLote[]) {
+    concluidas.push(...resultados.map((r) => ({ ...r, mensagem: "" })));
+    const gravadas = resultados.filter((r) => r.estado === "gravada").length;
+    if (gravadas && restantes) avisar(`${gravadas} ${gravadas === 1 ? "nota gravada" : "notas gravadas"}. Agora o próximo.`, "sucesso", 4);
+    void proxima();
+  }
+
   function recomecar() {
+    lote = null;
     limparImagens();
     etapa = "escolher";
     arquivos = [];
@@ -356,6 +376,12 @@
       <p class="fraco" style="margin: 0">A leitura de um print leva alguns segundos e acontece neste computador: a
         imagem da nota não sai dele.</p>
     </div>
+
+  {:else if etapa === "conferir-lote" && lote}
+    {#key lote}
+      <ConferirLote notas={lote} {restantes} aoConcluir={terminouLote}
+        aoCancelar={() => (concluidas.length ? terminouLote([]) : recomecar())} />
+    {/key}
 
   {:else if (etapa === "conferir" || etapa === "gravando") && atual}
     <Cabecalho titulo="Confira a nota antes de gravar" subtitulo={sobreArquivo} bind:elemento={titulo} />
@@ -460,6 +486,13 @@
 
         <EscolherForma bind:valor={form.forma} confira={confira.formaPagamento} erro={mostrarErro("formaPagamento")}
           aoEditar={() => editou("formaPagamento")} />
+        <div class="duas">
+          <CampoEscolha id="campo-recebimento" rotulo="Recebimento" bind:valor={form.recebimento} vazio="Não informado"
+            opcoes={OPCOES_RECEBIMENTO} confira={confira.recebimento} aoEditar={() => editou("recebimento")} />
+          <CampoEscolha id="campo-situacao" rotulo="Situação da nota" bind:valor={form.situacao} vazio="Não informada"
+            opcoes={OPCOES_SITUACAO} confira={confira.situacao} aoEditar={() => editou("situacao")} />
+        </div>
+        <CampoConferir id="campo-descricao" rotulo="Descrição do serviço (se quiser)" bind:valor={form.descricao} />
 
         <CampoConferir id="campo-numero" rotulo="Número da nota (se tiver)" bind:valor={form.numero}
           confira={confira.numero} teclado="numeric" aoEditar={() => editou("numero")} aoSair={() => saiu("numero")} />

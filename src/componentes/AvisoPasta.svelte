@@ -24,18 +24,16 @@
   <div class="aviso" role="region" aria-label="Pasta de trabalho">
     <p class="texto">O navegador precisa da sua autorização para usar a pasta <strong>{app.nomePasta}</strong> de novo.
       Os dados estão salvos.</p>
-    <button type="button" class="botao grande" onclick={reconectar}>
-      <span class="icone" aria-hidden="true">🔗</span> Reconectar pasta
-    </button>
+    <button type="button" class="botao" onclick={reconectar}>Reconectar pasta</button>
   </div>
 {:else if situacao === "sem-pasta"}
   <div class="aviso" role="region" aria-label="Pasta de trabalho">
     <p class="texto">Falta escolher a pasta onde ficam as planilhas e os backups.</p>
-    <button type="button" class="botao grande" onclick={() => irPara("configuracoes")}>Escolher a pasta</button>
+    <button type="button" class="botao" onclick={() => irPara("configuracoes")}>Escolher a pasta</button>
   </div>
 {:else if situacao === "arquivo-aberto" || situacao === "erro"}
   <div class="aviso" class:erro={situacao === "erro"} role="region" aria-label="Pasta de trabalho">
     <p class="texto">{app.sinc.mensagem}</p>
-    <button type="button" class="botao" onclick={() => sincronizador.sincronizar()}>Tentar de novo</button>
+    <button type="button" class="botao secundario" onclick={() => sincronizador.sincronizar()}>Tentar de novo</button>
   </div>
 {/if}

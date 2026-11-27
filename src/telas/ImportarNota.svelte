@@ -6,10 +6,16 @@
   import { avisar } from "../avisos.svelte";
   import ArquivoEntrada from "../componentes/ArquivoEntrada.svelte";
   import AvisoPasta from "../componentes/AvisoPasta.svelte";
+  import Cabecalho from "../componentes/Cabecalho.svelte";
   import CampoConferir from "../componentes/CampoConferir.svelte";
+  import Destino from "../componentes/Destino.svelte";
+  import CircleCheck from "@lucide/svelte/icons/circle-check";
+  import ClipboardPaste from "@lucide/svelte/icons/clipboard-paste";
+  import ZoomIn from "@lucide/svelte/icons/zoom-in";
+  import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import Confirmar from "../componentes/Confirmar.svelte";
   import EscolherForma from "../componentes/EscolherForma.svelte";
-  import { CORES_EMPRESA, cnpjFormatado, type NotaParecida } from "../dados/clinica";
+  import { cnpjFormatado, type NotaParecida } from "../dados/clinica";
   import type { Empresa } from "../dados/db";
   import { app, clinica, irPara, trocarEmpresa } from "../estado.svelte";
   import { ACEITA_NOTA, empresaDaNota, formularioDaNota, type FormularioNota, gravarNota, lerArquivoDeNota,
@@ -52,6 +58,7 @@
   let confirmouRepetida = $state(false);
   let confirmouCancelada = $state(false);
   let ampliada = $state(false);
+  let zoom = $state(1);
   let urls = $state.raw<string[]>([]);
   let titulo: HTMLHeadingElement | undefined = $state();
   let confirmarDesfazer: Confirmar | undefined = $state();
@@ -186,6 +193,7 @@
     parecidas = [];
     confirmouEmpresa = confirmouRepetida = confirmouCancelada = false;
     ampliada = false;
+    zoom = 1;
     urls = n.imagens.map((b) => URL.createObjectURL(b));
     etapa = "conferir";
     focarTitulo();
@@ -310,62 +318,47 @@
 
 <div class="conteudo">
   {#if etapa === "escolher"}
-    <h1 bind:this={titulo} tabindex="-1">Importar nota fiscal</h1>
-    <p style="font-size: 1.1rem">Traga a nota de um destes jeitos. Antes de gravar, você confere tudo ao lado da
-      imagem da nota.</p>
+    <Cabecalho titulo="Importar notas" bind:elemento={titulo}
+      subtitulo="Print, imagem, PDF ou XML da nota. Antes de gravar, você confere cada nota ao lado da imagem." />
     <div class="jeitos">
       <section class="cartao coluna" aria-labelledby="titulo-colar">
         <h2 id="titulo-colar">Colar o print da nota</h2>
         <ol class="passos-print">
           <li>Abra a nota no computador (PDF, e-mail ou site da prefeitura).</li>
-          <li>Aperte juntas as teclas <kbd>Windows</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> e marque a nota com o mouse.</li>
-          <li>Volte aqui e aperte <kbd>Ctrl</kbd> + <kbd>V</kbd>, ou clique no botão:</li>
+          <li>Aperte <kbd>Windows</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> e selecione a nota com o mouse.</li>
+          <li>Volte aqui e aperte <kbd>Ctrl</kbd> + <kbd>V</kbd>.</li>
         </ol>
-        <button type="button" class="botao grande" onclick={colarDoBotao}>
-          <span class="icone" aria-hidden="true">📋</span> Colar o print
-        </button>
+        <div><button type="button" class="botao" onclick={colarDoBotao}>
+          <ClipboardPaste size={16} strokeWidth={2} aria-hidden="true" /> Colar o print</button></div>
       </section>
       <section class="cartao coluna" aria-labelledby="titulo-arquivo">
         <h2 id="titulo-arquivo">Ou escolher o arquivo da nota</h2>
-        <p style="margin: 0">Imagem (.png ou .jpg), PDF ou XML da nota. Pode escolher vários de uma vez.</p>
-        <ArquivoEntrada aceita={ACEITA_NOTA} multiplos textoBotao="Escolher os arquivos da nota"
-          dica="Ou arraste os arquivos para cá."
+        <ArquivoEntrada aceita={ACEITA_NOTA} multiplos textoBotao="Escolher arquivos"
+          dica="Imagem (.png, .jpg), PDF ou XML. Pode escolher vários de uma vez."
           aoEscolherVarios={(lista) => void adicionar(lista.map((f) => ({ arquivo: f, nome: f.name })))} />
       </section>
     </div>
     {#if erro}<p class="aviso erro" role="alert">{erro}</p>{/if}
-    <p>As notas vão para a empresa ativa: <strong>{app.ativa?.nome}</strong>. Você pode trocar na conferência.</p>
-    <p class="suave">Dica: o XML da nota (baixado no site da nota fiscal) é o jeito mais seguro, porque os dados vêm
-      prontos, sem leitura de imagem.</p>
+    <p class="fraco">As notas vão para <strong>{app.ativa?.nome}</strong>; dá para trocar na conferência. O XML da nota
+      (baixado no site da nota fiscal) é o jeito mais seguro: os dados vêm prontos, sem leitura de imagem.</p>
 
   {:else if etapa === "lendo"}
-    <h1 bind:this={titulo} tabindex="-1">Lendo a nota…</h1>
-    <div class="cartao coluna">
-      <p style="margin: 0; font-weight: 700">{lendo.nome}{#if totalArquivos > 1}
-        <span class="suave"> (arquivo {lendo.numero} de {totalArquivos})</span>{/if}</p>
-      <div class="progresso">
-        <progress max="100" value={Math.round(lendo.fracao * 100)} aria-label="Leitura da nota"></progress>
-        <span aria-hidden="true">{Math.round(lendo.fracao * 100)}%</span>
+    <Cabecalho titulo="Lendo a nota…" bind:elemento={titulo} />
+    <div class="cartao coluna lendo">
+      <div class="lendo-topo">
+        <span class="nome-arquivo">{lendo.nome}</span>
+        <span class="fraco">{#if totalArquivos > 1}Arquivo {lendo.numero} de {totalArquivos} · {/if}{Math.round(lendo.fracao * 100)}%</span>
       </div>
+      <div class="barra" role="progressbar" aria-label="Leitura da nota" aria-valuemin="0" aria-valuemax="100"
+        aria-valuenow={Math.round(lendo.fracao * 100)}><span style:width={`${Math.round(lendo.fracao * 100)}%`}></span></div>
       <p class="visualmente-escondido" role="status">{anuncio}</p>
-      <p class="suave" style="margin: 0">A leitura de um print leva alguns segundos. Tudo acontece neste computador:
-        a imagem da nota não sai dele.</p>
+      <p class="fraco" style="margin: 0">A leitura de um print leva alguns segundos e acontece neste computador: a
+        imagem da nota não sai dele.</p>
     </div>
 
   {:else if (etapa === "conferir" || etapa === "gravando") && atual}
-    <h1 bind:this={titulo} tabindex="-1">Confira a nota antes de gravar</h1>
-    <p class="suave" style="margin-top: -20px">{sobreArquivo}</p>
-
-    <!-- compacto, para a imagem e os campos aparecerem logo (a faixa do topo também mostra a empresa) -->
-    <section class="destino" style:border-color={app.ativa ? CORES_EMPRESA[app.ativa.posicao] : undefined}
-      aria-labelledby="titulo-destino">
-      <span class="marca" style:background={app.ativa ? CORES_EMPRESA[app.ativa.posicao] : undefined} aria-hidden="true"></span>
-      <h2 id="titulo-destino">Vai para a empresa: {app.ativa?.nome} (CNPJ {app.ativa ? cnpjFormatado(app.ativa) : ""})</h2>
-      {#if outraEmpresa}
-        <button type="button" class="botao secundario" onclick={() => trocarDestino(outraEmpresa)}>
-          Trocar para {outraEmpresa.nome}</button>
-      {/if}
-    </section>
+    <Cabecalho titulo="Confira a nota antes de gravar" subtitulo={sobreArquivo} bind:elemento={titulo} />
+    <Destino aoTrocar={trocarDestino} />
 
     {#if atual.extraida.cancelada}
       <div class="aviso erro coluna" role="alert" style="align-items: flex-start">
@@ -424,19 +417,29 @@
 
     <div class="lado-a-lado" class:ampliada class:sem-imagem={!urls.length}>
       {#if urls.length}
-        <figure class="imagem-nota">
+        <figure class="imagem-nota cartao">
+          <div class="barra-imagem">
+            <span class="fraco">{urls.length > 1 ? `${urls.length} páginas` : "Imagem da nota"}</span>
+            <div class="zoom" role="group" aria-label="Zoom da imagem">
+              <button type="button" class="botao fantasma so-icone pequeno" aria-label="Diminuir o zoom"
+                onclick={() => (zoom = Math.max(1, zoom - 0.5))} disabled={zoom <= 1}><ZoomOut size={16} /></button>
+              <span class="tabular">{Math.round(zoom * 100)}%</span>
+              <button type="button" class="botao fantasma so-icone pequeno" aria-label="Aumentar o zoom"
+                onclick={() => (zoom = Math.min(3, zoom + 0.5))} disabled={zoom >= 3}><ZoomIn size={16} /></button>
+              <button type="button" class="botao secundario pequeno" aria-pressed={ampliada}
+                onclick={() => (ampliada = !ampliada)}>{ampliada ? "Diminuir a imagem" : "Ampliar a imagem"}</button>
+            </div>
+          </div>
           <div class="rolagem">
             {#each urls as u, i (u)}
-              <img src={u} alt={urls.length > 1 ? `Nota fiscal, página ${i + 1}` : "Imagem da nota fiscal que foi lida"} />
+              <img src={u} style:width={`${zoom * 100}%`}
+                alt={urls.length > 1 ? `Nota fiscal, página ${i + 1}` : "Imagem da nota fiscal que foi lida"} />
             {/each}
           </div>
-          <button type="button" class="botao secundario" aria-pressed={ampliada} onclick={() => (ampliada = !ampliada)}>
-            <span class="icone" aria-hidden="true">🔍</span> {ampliada ? "Diminuir a imagem" : "Ampliar a imagem"}
-          </button>
         </figure>
       {/if}
 
-      <form class="coluna" style="gap: 20px" onsubmit={(e) => { e.preventDefault(); void gravar(); }} novalidate>
+      <form class="cartao coluna formulario" onsubmit={(e) => { e.preventDefault(); void gravar(); }} novalidate>
         {#if !urls.length}
           <p class="aviso ok" role="note" style="margin: 0">Dados lidos do XML da nota (sem leitura de imagem).</p>
         {/if}
@@ -445,12 +448,14 @@
         <CampoConferir id="campo-cpf" rotulo="CPF do paciente" bind:valor={form.cpf} confira={confira.cpf}
           erro={mostrarErro("cpf")} dica="Pode digitar só os números. Se o cliente for empresa, o CNPJ." teclado="numeric"
           aoEditar={() => editou("cpf")} aoSair={() => saiu("cpf")} />
+        <div class="duas">
         <CampoConferir id="campo-data" rotulo="Data da nota" bind:valor={form.data} confira={confira.data}
-          erro={mostrarErro("data")} dica="Dia/mês/ano, por exemplo 12/11/2026." teclado="numeric"
+          erro={mostrarErro("data")} dica="Dia/mês/ano: 12/11/2026" teclado="numeric"
           aoEditar={() => editou("data")} aoSair={() => saiu("data")} />
         <CampoConferir id="campo-valor" rotulo="Valor total (R$)" bind:valor={form.valor} confira={confira.valor}
-          erro={mostrarErro("valor")} dica="Por exemplo: 350,00." teclado="decimal"
+          erro={mostrarErro("valor")} dica="Por exemplo: 350,00" teclado="decimal"
           aoEditar={() => editou("valor")} aoSair={() => saiu("valor")} />
+        </div>
 
         <EscolherForma bind:valor={form.forma} confira={confira.formaPagamento} erro={mostrarErro("formaPagamento")}
           aoEditar={() => editou("formaPagamento")} />
@@ -467,66 +472,69 @@
         {#if erroGravar}<p class="aviso erro" role="alert">{erroGravar}</p>{/if}
 
         <div class="acoes">
-          <button type="submit" class="botao grande" disabled={etapa === "gravando"}>
+          <button type="submit" class="botao" disabled={etapa === "gravando"}>
             {etapa === "gravando" ? "Gravando…" : `Gravar nota na empresa ${app.ativa?.nome}`}
           </button>
           {#if restantes || concluidas.length}
-            <button type="button" class="botao grande secundario" onclick={pular}>Pular esta nota</button>
-            {#if restantes}<button type="button" class="botao secundario" onclick={parar}>Parar aqui</button>{/if}
+            <button type="button" class="botao secundario" onclick={pular}>Pular esta nota</button>
+            {#if restantes}<button type="button" class="botao fantasma" onclick={parar}>Parar aqui</button>{/if}
           {:else}
-            <button type="button" class="botao grande secundario" onclick={recomecar}>Cancelar</button>
+            <button type="button" class="botao secundario" onclick={recomecar}>Cancelar</button>
           {/if}
         </div>
       </form>
     </div>
 
   {:else if etapa === "fim"}
-    <h1 bind:this={titulo} tabindex="-1">{gravadas ? `✓ ${gravadas === 1 ? "Nota gravada" : `${gravadas} notas gravadas`}`
-      : "Nenhuma nota gravada"}</h1>
-    <div class="aviso coluna" class:ok={gravadas > 0} role="status" style="align-items: flex-start">
-      <p class="texto" style="margin: 0; font-size: 1.2rem">
+    <section class="cartao resultado">
+      <span class="icone-ok" class:sem={!gravadas} aria-hidden="true"><CircleCheck size={28} strokeWidth={1.75} /></span>
+      <h1 bind:this={titulo} tabindex="-1">{gravadas ? (gravadas === 1 ? "Nota gravada" : `${gravadas} notas gravadas`)
+        : "Nenhuma nota gravada"}</h1>
+      <p class="mensagem" role="status">
         {[gravadas ? plural(gravadas, "nota gravada", "notas gravadas") : null,
           concluidas.filter((c) => c.estado === "pulada").length
             ? plural(concluidas.filter((c) => c.estado === "pulada").length, "pulada", "puladas") : null,
           concluidas.filter((c) => c.estado === "erro").length
             ? plural(concluidas.filter((c) => c.estado === "erro").length, "arquivo não pôde ser lido",
               "arquivos não puderam ser lidos") : null].filter(Boolean).join(" · ")}.</p>
-    </div>
-    <table>
-      <caption class="suave">Notas desta vez</caption>
-      <thead><tr><th scope="col">Paciente</th><th scope="col">Data</th><th scope="col" class="num">Valor</th>
-        <th scope="col">Situação</th><th scope="col"><span class="visualmente-escondido">Ação</span></th></tr></thead>
-      <tbody>
-        {#each concluidas as c, i (i)}
-          <tr>
-            <td>{c.nome ?? (c.estado === "erro" ? c.arquivo : "Sem nome")}</td>
-            <td>{c.data ? formatarData(c.data) : ""}</td>
-            <td class="num">{c.valorCentavos !== null ? formatarDinheiro(c.valorCentavos) : ""}</td>
-            <td>
-              {#if c.estado === "gravada"}✓ Gravada na empresa {nomeEmpresa(c.empresaId)}
-              {:else if c.estado === "desfeita"}Removida (desfeita)
-              {:else if c.estado === "pulada"}Pulada (não gravada)
-              {:else}Não lida: {c.mensagem}{/if}
-            </td>
-            <td>
-              {#if c.estado === "gravada"}
-                <button type="button" class="botao secundario"
-                  aria-label={`Desfazer a nota de ${c.nome ?? "paciente sem nome"}`}
-                  onclick={() => { paraDesfazer = c; confirmarDesfazer?.abrir(); }}>Desfazer</button>
-              {/if}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
-    {#if gravadas && app.sinc.situacao === "ok"}
-      <p>A planilha na pasta <strong>{app.nomePasta}</strong> foi atualizada (aba Notas).</p>
-    {/if}
+      {#if gravadas && app.sinc.situacao === "ok"}
+        <p class="fraco" style="margin: 0">A planilha na pasta {app.nomePasta} foi atualizada (aba Notas).</p>
+      {/if}
+      <div class="tabela-borda">
+        <table class="tabela">
+          <caption class="visualmente-escondido">Notas desta vez</caption>
+          <thead><tr><th scope="col">Paciente</th><th scope="col">Data</th><th scope="col" class="num">Valor</th>
+            <th scope="col">Situação</th><th scope="col"><span class="visualmente-escondido">Ação</span></th></tr></thead>
+          <tbody>
+            {#each concluidas as c, i (i)}
+              <tr>
+                <td>{c.nome ?? (c.estado === "erro" ? c.arquivo : "Sem nome")}</td>
+                <td class="tabular">{c.data ? formatarData(c.data) : ""}</td>
+                <td class="num">{c.valorCentavos !== null ? formatarDinheiro(c.valorCentavos) : ""}</td>
+                <td>
+                  {#if c.estado === "gravada"}<span class="etiqueta ok">Gravada</span> <span class="fraco">{nomeEmpresa(c.empresaId)}</span>
+                  {:else if c.estado === "desfeita"}<span class="etiqueta">Removida (desfeita)</span>
+                  {:else if c.estado === "pulada"}<span class="etiqueta">Pulada</span>
+                  {:else}<span class="etiqueta erro">Não lida</span> <span class="fraco">{c.mensagem}</span>{/if}
+                </td>
+                <td class="num">
+                  {#if c.estado === "gravada"}
+                    <button type="button" class="botao fantasma pequeno"
+                      aria-label={`Desfazer a nota de ${c.nome ?? "paciente sem nome"}`}
+                      onclick={() => { paraDesfazer = c; confirmarDesfazer?.abrir(); }}>Desfazer</button>
+                  {/if}
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+      <div class="acoes">
+        <button type="button" class="botao" onclick={recomecar}>Importar mais notas</button>
+        <button type="button" class="botao secundario" onclick={() => irPara("inicio")}>Ir para o painel</button>
+      </div>
+    </section>
     <AvisoPasta />
-    <div class="acoes">
-      <button type="button" class="botao grande" onclick={recomecar}>Importar mais notas</button>
-      <button type="button" class="botao grande secundario" onclick={() => irPara("inicio")}>Voltar ao início</button>
-    </div>
   {/if}
 </div>
 
@@ -538,39 +546,48 @@
 
 <style>
   .jeitos { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  @media (max-width: 900px) { .jeitos { grid-template-columns: 1fr; } }
-  .passos-print { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 8px; }
-  kbd {
-    font: inherit; font-weight: 700; font-size: 0.95rem; padding: 1px 8px; border: 2px solid var(--borda);
-    border-bottom-width: 4px; border-radius: 8px; background: #fff; white-space: nowrap;
-  }
-  .progresso { display: flex; align-items: center; gap: 16px; font-size: 1.3rem; font-weight: 700; }
-  progress { flex: 1; height: 28px; accent-color: var(--azul); }
-  .destino {
-    display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 12px 18px; margin-top: -12px;
-    border: 4px solid var(--azul); border-radius: var(--raio);
-  }
-  .destino .marca { width: 14px; align-self: stretch; border-radius: 6px; flex: none; }
-  .destino h2 { margin: 0; font-size: 1.2rem; flex: 1 1 420px; }
-  .confirma { display: flex; gap: 12px; align-items: center; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
-  .confirma input { width: 26px; height: 26px; flex: none; }
-  .lado-a-lado { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  @media (max-width: 1000px) { .jeitos { grid-template-columns: 1fr; } }
+  .jeitos h2 { margin: 0; }
+  .passos-print { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 8px; color: var(--texto-2); }
+  .lendo { gap: 12px; }
+  .lendo-topo { display: flex; justify-content: space-between; gap: 12px; }
+  .nome-arquivo { font-weight: 600; }
+  .barra { height: 6px; border-radius: 999px; background: #e8ebf0; overflow: hidden; }
+  .barra span { display: block; height: 100%; background: var(--acento); border-radius: 999px; transition: width 0.2s; }
+  .confirma { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; }
+  .confirma input { width: 18px; height: 18px; flex: none; }
+  .lado-a-lado { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .lado-a-lado.ampliada, .lado-a-lado.sem-imagem { grid-template-columns: minmax(0, 1fr); }
   .lado-a-lado.sem-imagem form { max-width: 640px; }
-  @media (max-width: 900px) { .lado-a-lado { grid-template-columns: minmax(0, 1fr); } }
-  .imagem-nota { margin: 0; display: flex; flex-direction: column; gap: 10px; position: sticky; top: 150px; }
+  @media (max-width: 1000px) { .lado-a-lado { grid-template-columns: minmax(0, 1fr); } }
+  .imagem-nota { margin: 0; padding: 0; display: flex; flex-direction: column; position: sticky; top: 16px; overflow: hidden; }
   .lado-a-lado.ampliada .imagem-nota { position: static; }
-  .rolagem {
-    max-height: calc(100vh - 260px); overflow: auto; border: 2px solid var(--borda-clara); border-radius: 12px;
-    background: var(--fundo-suave);
+  .barra-imagem {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 8px 16px;
+    border-bottom: 1px solid var(--borda); font-size: 13px;
   }
+  .zoom { display: flex; align-items: center; gap: 4px; }
+  .zoom .tabular { min-width: 44px; text-align: center; font-size: 12px; color: var(--texto-2); }
+  .rolagem { max-height: calc(100vh - 120px); overflow: auto; background: #eef0f3; }
   .lado-a-lado.ampliada .rolagem { max-height: none; }
-  .rolagem img { display: block; width: 100%; height: auto; background: #fff; }
-  .rolagem img + img { border-top: 4px solid var(--borda-clara); }
-  .acoes { display: flex; gap: 16px; flex-wrap: wrap; }
-  table { width: 100%; border-collapse: collapse; font-size: 1rem; }
-  caption { text-align: left; padding-bottom: 6px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda-clara); vertical-align: middle; }
-  th { background: var(--fundo-suave); }
-  .num { text-align: right; white-space: nowrap; }
+  .rolagem img { display: block; max-width: none; height: auto; background: #fff; }
+  .rolagem img + img { border-top: 6px solid #eef0f3; }
+  .formulario { gap: 16px; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
+  .resultado { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 28px; }
+  .resultado h1 { margin: 0; }
+  .icone-ok {
+    width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--sucesso-suave); color: var(--sucesso);
+  }
+  .icone-ok.sem { background: #eef0f3; color: var(--texto-3); }
+  .mensagem { font-size: 15px; margin: 0; }
+  .tabela-borda { border: 1px solid var(--borda); border-radius: var(--raio-p); overflow: hidden; width: 100%; margin-top: 6px; }
+  .etiqueta {
+    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: #eef0f3; color: var(--texto-2);
+  }
+  .etiqueta.ok { background: var(--sucesso-suave); color: var(--sucesso); }
+  .etiqueta.erro { background: var(--erro-suave); color: var(--erro); }
 </style>

@@ -34,14 +34,17 @@
 </fieldset>
 
 <style>
-  .formas { border: 2px solid var(--borda-clara); border-radius: 12px; padding: 12px 16px 16px; margin: 0;
-    display: flex; flex-direction: column; gap: 8px; }
-  .formas legend { font-size: 1.05rem; font-weight: 700; padding: 0 6px; }
-  .grade-formas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .formas { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .formas.confira { padding: 10px 12px; }
+  .formas legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 2px; }
+  .formas > .suave { font-size: 12px; color: var(--texto-3); }
+  .grade-formas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .forma {
-    display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; cursor: pointer;
-    border: 2px solid var(--borda); border-radius: 10px; background: #fff; font-weight: 600;
+    display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 10px; cursor: pointer; font-size: 13px;
+    border: 1px solid var(--borda-forte); border-radius: var(--raio-p); background: var(--superficie); font-weight: 500;
   }
-  .forma input { width: 24px; height: 24px; flex: none; }
-  .forma.escolhida { border: 4px solid var(--azul); padding: 6px 12px; background: #e6eef8; }
+  .forma:hover { border-color: #b3bac5; }
+  .forma input { width: 15px; height: 15px; flex: none; margin: 0; accent-color: var(--acento); }
+  .forma.escolhida { border-color: var(--acento); background: var(--acento-suave); color: var(--acento-texto);
+    box-shadow: 0 0 0 1px var(--acento); }
 </style>

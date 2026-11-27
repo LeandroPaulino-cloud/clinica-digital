@@ -106,6 +106,29 @@ export function agruparLinhas(palavras: Palavra[], opcoes: OpcoesAgrupar = {}): 
   return linhas.sort((a, b) => a.y0 + a.y1 - (b.y0 + b.y1));
 }
 
+/**
+ * Junta duas leituras da mesma imagem (feitas de jeitos diferentes): onde as duas acharam a mesma palavra (caixas
+ * que se sobrepõem), fica a de maior confiança; o que só uma das leituras achou entra também.
+ */
+export function juntarLeituras(a: Palavra[], b: Palavra[]): Palavra[] {
+  const area = (p: Palavra) => Math.max(1, (p.x1 - p.x0) * (p.y1 - p.y0));
+  const sobreposicao = (p: Palavra, q: Palavra) => {
+    const l = Math.max(0, Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0));
+    const h = Math.max(0, Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0));
+    return (l * h) / Math.min(area(p), area(q));
+  };
+  const resultado = [...a];
+  for (const q of b) {
+    const iguais = resultado.filter((p) => sobreposicao(p, q) >= 0.5);
+    if (!iguais.length) { resultado.push(q); continue; }
+    if (iguais.every((p) => (q.conf ?? 0) > (p.conf ?? 0))) {
+      for (const p of iguais) resultado.splice(resultado.indexOf(p), 1);
+      resultado.push(q);
+    }
+  }
+  return resultado;
+}
+
 /** Texto corrido (uma linha por linha; colunas separadas por 3 espaços), para as regras que não usam posição. */
 export function textoDasLinhas(linhas: Linha[]): string {
   return linhas.map((l) => l.trechos.map((t) => t.texto).join("   ")).join("\n");

@@ -9,6 +9,8 @@ export class ImagemInvalida extends Error {}
 export interface ImagemPreparada {
   canvas: HTMLCanvasElement;
   escala: number;
+  /** Margem branca em volta da imagem no canvas (o leitor erra texto encostado na borda). */
+  margem: number;
   original: PixelsColoridos;
 }
 
@@ -62,16 +64,14 @@ export function ehLaranja(c: Cor | null): boolean {
   return (h <= 42 || h >= 345) && s >= 0.4 && l >= 0.28 && l <= 0.78;
 }
 
-/** Largura boa para a leitura: prints pequenos são ampliados até isso (no máximo 3 vezes). */
-const LARGURA_ALVO = 2400;
-const LARGURA_MAXIMA = 3600;
-/** Limite de tamanho (memória e tempo de leitura): um print bem comprido é ampliado menos. */
-const MAX_PIXELS = 14_000_000;
+/** Tamanho bom para a leitura: a imagem é ampliada (no máximo 3 vezes) ou reduzida até ter uns 6 milhões de pixels.
+ *  Assim o print largo e baixo da lista de notas, de letra pequena, é ampliado bastante. */
+const PIXELS_ALVO = 6_000_000;
+const LARGURA_MAXIMA = 4800;
+const MARGEM = 24;
 
 export function escalaDaLeitura(largura: number, altura: number): number {
-  let escala = largura > LARGURA_MAXIMA ? LARGURA_MAXIMA / largura : Math.min(3, Math.max(1, LARGURA_ALVO / largura));
-  escala = Math.min(escala, Math.sqrt(MAX_PIXELS / Math.max(largura * altura, 1)));
-  return escala;
+  return Math.min(3, Math.sqrt(PIXELS_ALVO / Math.max(largura * altura, 1)), LARGURA_MAXIMA / Math.max(largura, 1));
 }
 
 /** Tons de cinza com contraste esticado (entre os pontos 1% mais escuro e 1% mais claro). Mexe direto nos pixels. */
@@ -97,7 +97,9 @@ export function cinzaComContraste(pixels: Uint8ClampedArray): void {
   };
   let baixo = percentil(0.01);
   let alto = percentil(0.99);
-  if (alto - baixo < 40) { baixo = 0; alto = 255; } // imagem quase lisa: não estica (só aumentaria o ruído)
+  // print nítido (já tem letra bem escura) ou imagem quase lisa: não estica. Esticar escureceria bordas claras
+  // (das etiquetas e caixas da lista de notas) e o leitor as tomaria por letras.
+  if (percentil(0.002) < 100 || alto - baixo < 40) { baixo = 0; alto = 255; }
   const inverter = soma / n < 100; // fundo escuro
   for (let i = 0; i < n; i++) {
     let v = Math.round(((cinza[i]! - baixo) * 255) / (alto - baixo));
@@ -140,17 +142,18 @@ export async function prepararImagem(origem: Blob | HTMLCanvasElement): Promise<
   const original: PixelsColoridos = { dados: ctxCopia.getImageData(0, 0, largura, altura).data, largura, altura };
   const escala = escalaDaLeitura(largura, altura);
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(largura * escala));
-  canvas.height = Math.max(1, Math.round(altura * escala));
+  const margem = Math.round(MARGEM * Math.max(escala, 1));
+  canvas.width = Math.max(1, Math.round(largura * escala)) + 2 * margem;
+  canvas.height = Math.max(1, Math.round(altura * escala)) + 2 * margem;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.fillStyle = "#ffffff"; // PNG transparente: fundo branco
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(fonte, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(fonte, margem, margem, canvas.width - 2 * margem, canvas.height - 2 * margem);
   bitmap?.close();
   const dados = ctx.getImageData(0, 0, canvas.width, canvas.height);
   cinzaComContraste(dados.data);
   ctx.putImageData(dados, 0, 0);
-  return { canvas, escala, original };
+  return { canvas, escala, margem, original };
 }

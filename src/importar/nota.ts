@@ -8,11 +8,12 @@
  */
 
 import type { Clinica } from "../dados/clinica";
-import type { Empresa, Nota, Recebimento, SituacaoNota } from "../dados/db";
+import { type Empresa, NOMES_RECEBIMENTO, NOMES_SITUACAO, type Nota, type Recebimento, type SituacaoNota }
+  from "../dados/db";
 import { lerPdf, MAX_PAGINAS } from "../leitura/pdf";
 import { prepararImagem } from "../ocr/imagem";
 import { lerImagemComPosicao } from "../ocr/ocr";
-import type { Linha } from "../regras/linhas";
+import { agruparLinhas, juntarLeituras, type Linha } from "../regras/linhas";
 import { extrairListaDeNotas, type NotaDaLista } from "../regras/lista_notas";
 import { decodificarXml, lerNfsesXml, type NfseLida } from "../regras/nfse_xml";
 import { avisoLiquido, type CampoNota, extrairNota, type FormaPagamento, FORMAS_PAGAMENTO, type NotaExtraida }
@@ -159,9 +160,16 @@ export async function lerArquivoDeNota(arquivo: Blob, nome: string, cnpjsEmpresa
 
   if (tipo === "print") {
     const imagem = await prepararImagem(arquivo);
-    const lido = await lerImagemComPosicao(imagem, aoProgredir);
-    const lista = extrairListaDeNotas(lido.linhas);
-    if (lista?.length) return daLista(lista, arquivo, imagem.escala);
+    const lido = await lerImagemComPosicao(imagem, (f) => aoProgredir?.(f * 0.5));
+    if (extrairListaDeNotas(lido.linhas)?.length) {
+      // lista do sistema: uma segunda leitura no modo "esparso" acha melhor os valores e as etiquetas pequenas; a
+      // primeira acha melhor as datas. Junta o melhor das duas, palavra por palavra.
+      const segunda = await lerImagemComPosicao(imagem, (f) => aoProgredir?.(0.5 + f * 0.5), "esparso");
+      const juntas = agruparLinhas(juntarLeituras(lido.palavras, segunda.palavras));
+      const lista = extrairListaDeNotas(juntas) ?? extrairListaDeNotas(lido.linhas)!;
+      return daLista(lista, arquivo, imagem.escala);
+    }
+    aoProgredir?.(1);
     return [nova(extrairNota(lido.linhas, cnpjsEmpresas), { imagens: [arquivo], confiancaOcr: Math.round(lido.confianca) })];
   }
 
@@ -238,6 +246,12 @@ export function empresaDaNota(n: NotaExtraida, cpfDigitado: string, empresas: Em
 }
 
 // --------------------------------------------------------------------------- formulário de conferência
+export const OPCOES_FORMA = FORMAS_PAGAMENTO.map((f) => ({ valor: f, rotulo: f }));
+export const OPCOES_RECEBIMENTO = (Object.entries(NOMES_RECEBIMENTO) as [Recebimento, string][])
+  .map(([valor, rotulo]) => ({ valor, rotulo }));
+export const OPCOES_SITUACAO = (Object.entries(NOMES_SITUACAO) as [SituacaoNota, string][])
+  .map(([valor, rotulo]) => ({ valor, rotulo }));
+
 export interface FormularioNota {
   nome: string;
   cpf: string;

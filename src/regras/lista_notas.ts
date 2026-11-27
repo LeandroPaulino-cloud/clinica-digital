@@ -32,7 +32,8 @@ export interface NotaDaLista {
 }
 
 const CONF_MINIMA = 75;
-const RE_DATA_INICIO = /^\W{0,3}(\d{2}\s?\/\s?\d{2}\s?\/\s?\d{4})/;
+/** Data no começo do trecho, aceitando restos da caixa de seleção antes dela ("|) — 20/11/2026"). */
+const RE_DATA_INICIO = /^[^0-9A-Za-zÀ-ÿ]{0,8}(\d{2}\s?\/\s?\d{2}\s?\/\s?\d{4})/;
 const RE_DINHEIRO = /(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})(?!\d)/;
 const letras = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
 /** Corrige as confusões típicas da leitura em números ("1.4OO,OO" -> "1.400,00", "2O/11/2O26" -> "20/11/2026"). */
@@ -62,16 +63,30 @@ function pareceLista(itens: Item[], ancoras: Item[]): boolean {
   return ancoras.length >= 1 && etiquetas >= Math.max(2, ancoras.length);
 }
 
-/** Separa uma data grudada no começo do trecho ("20/11/2026 Maria Exemplo"). */
-function separarData(t: Item): [Item, Item | null] {
-  const m = RE_DATA_INICIO.exec(corrigir(t.texto));
-  if (!m) return [t, null];
-  const fim = m[0].length;
-  const resto = t.texto.slice(fim).trim();
-  if (letras(resto) < 2) return [t, null];
+/** Pedaço do trecho entre as posições `ini` e `fim` do texto (a posição na tela é proporcional). */
+function pedaco(t: Item, ini: number, fim: number): Item | null {
+  const texto = t.texto.slice(ini, fim).trim();
+  if (!texto) return null;
   const largura = t.x1 - t.x0;
-  const corte = t.x0 + largura * (fim / t.texto.length);
-  return [{ ...t, texto: t.texto.slice(0, fim), x1: corte }, { ...t, texto: resto, x0: corte + 1, laranja: t.laranja }];
+  const n = Math.max(t.texto.length, 1);
+  return { ...t, texto, x0: t.x0 + (largura * ini) / n, x1: t.x0 + (largura * fim) / n };
+}
+
+/** Separa o que a leitura grudou: a data no começo ("20/11/2026 Maria Exemplo") e o valor no meio de outro texto
+ *  ("A Receber 840,00"). A correção dos dígitos troca letra por letra, então as posições no texto não mudam. */
+function fatiar(t: Item, largura: number): Item[] {
+  const corrigido = corrigir(t.texto);
+  const data = t.x0 < largura * 0.3 ? RE_DATA_INICIO.exec(corrigido) : null;
+  if (data && letras(t.texto.slice(data[0].length)) >= 2) {
+    return [pedaco(t, 0, data[0].length)!, ...fatiar(pedaco(t, data[0].length, t.texto.length)!, largura)];
+  }
+  const dinheiro = RE_DINHEIRO.exec(corrigido);
+  if (dinheiro && letras(t.texto.replace(dinheiro[0], "")) >= 2) {
+    const ini = dinheiro.index;
+    const fim = ini + dinheiro[0].length;
+    return [pedaco(t, 0, ini), pedaco(t, ini, fim), pedaco(t, fim, t.texto.length)].filter((i): i is Item => !!i);
+  }
+  return [t];
 }
 
 const mediana = (ns: number[]) => [...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)] ?? 0;
@@ -83,17 +98,7 @@ export function extrairListaDeNotas(linhas: Linha[]): NotaDaLista[] | null {
   const largura = Math.max(...itens.map((i) => i.x1));
 
   // âncoras: datas na coluna da esquerda (uma por nota)
-  const separados: Item[] = [];
-  for (const i of itens) {
-    if (i.x0 < largura * 0.3 && RE_DATA_INICIO.test(corrigir(i.texto))) {
-      const [data, resto] = separarData(i);
-      separados.push(data);
-      if (resto) separados.push(resto);
-    } else {
-      separados.push(i);
-    }
-  }
-  itens = separados;
+  itens = itens.flatMap((i) => fatiar(i, largura));
   const ehAncora = (i: Item) => i.x0 < largura * 0.3 && RE_DATA_INICIO.test(corrigir(i.texto))
     && parseData(RE_DATA_INICIO.exec(corrigir(i.texto))![1]!.replace(/\s/g, "")) !== null;
   const ancoras: Item[] = [];
@@ -135,7 +140,7 @@ export function extrairListaDeNotas(linhas: Linha[]): NotaDaLista[] | null {
 
     // nome: o texto entre a data e o valor (no sistema da clínica, em laranja)
     const limiteNome = valorItem?.x0 ?? largura * 0.45;
-    const candidatos = de("texto").filter((i) => i.x0 > ancora.x1 && i.x0 < limiteNome);
+    const candidatos = de("texto").filter((i) => i.x0 >= ancora.x1 - 1 && i.x0 < limiteNome);
     const laranjas = candidatos.filter((i) => i.laranja);
     const escolhidos = laranjas.length ? laranjas : candidatos.slice(0, 1);
     let nome: string | null = null;
@@ -164,9 +169,10 @@ export function extrairListaDeNotas(linhas: Linha[]): NotaDaLista[] | null {
     if (!formaPagamento) confira.formaPagamento = formaItem ? `A lista diz “${formaItem.texto}”. Escolha a forma.`
       : "Não encontrei a forma de pagamento nesta linha.";
 
-    // descrição: o texto mais à direita, depois da forma de pagamento e da situação
+    // descrição: o texto mais comprido depois da forma de pagamento e da situação (não o "…" do fim da linha)
     const depois = Math.max(formaItem?.x1 ?? 0, situacaoItem?.x1 ?? 0, largura * 0.55);
-    const descricaoItem = de("texto").filter((i) => i.x0 > depois && !escolhidos.includes(i)).pop();
+    const descricaoItem = de("texto").filter((i) => i.x0 > depois && !escolhidos.includes(i) && i.conf >= 60)
+      .sort((a, b) => letras(b.texto) - letras(a.texto))[0];
     const descricao = descricaoItem ? descricaoItem.texto.replace(/\s+/g, " ").trim() : null;
 
     return { data, nome, valorCentavos, formaPagamento, recebimento, situacao, descricao, confira,

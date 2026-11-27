@@ -1,7 +1,7 @@
 // Print da lista de notas do sistema da clínica: várias notas por imagem. Dados fictícios (ver tests/lista_ficticia.ts).
 import { describe, expect, it } from "vitest";
 
-import { agruparLinhas } from "../src/regras/linhas";
+import { agruparLinhas, juntarLeituras } from "../src/regras/linhas";
 import { extrairListaDeNotas } from "../src/regras/lista_notas";
 import { DANFSE_PADRAO, palavrasDanfse } from "./danfse";
 import { LISTA_PADRAO, type PalavraFicticia, palavrasLista } from "./lista_ficticia";
@@ -67,6 +67,14 @@ describe("lista de notas", () => {
     expect(n!.confira).toMatchObject({ data: expect.stringMatching(/pouco nítida/), valor: expect.any(String),
       situacao: "Não encontrei a situação da nota." });
     expect(n!.formaPagamento).toBe("Pix");
+  });
+
+  it("duas leituras juntas: fica a palavra de maior confiança e entra o que só uma achou", () => {
+    const p = (texto: string, x0: number, x1: number, conf: number) => ({ texto, x0, x1, y0: 0, y1: 10, conf });
+    const normal = [p("20/11/2026", 0, 80, 96), p("eceber", 300, 340, 20)];
+    const esparsa = [p("2U/", 0, 24, 86), p("2026", 40, 80, 96), p("A Receber", 290, 340, 96), p("840,00", 300, 340, 96)]
+      .map((q, i) => (i === 3 ? { ...q, y0: -20, y1: -10 } : q));
+    expect(juntarLeituras(normal, esparsa).map((q) => q.texto).sort()).toEqual(["20/11/2026", "840,00", "A Receber"]);
   });
 
   it("DANFSe e texto qualquer não são lista", () => {

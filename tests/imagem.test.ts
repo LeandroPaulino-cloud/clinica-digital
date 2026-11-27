@@ -4,13 +4,14 @@ import { describe, expect, it } from "vitest";
 import { cinzaComContraste, escalaDaLeitura } from "../src/ocr/imagem";
 
 describe("preparo da imagem", () => {
-  it("amplia prints pequenos (até 3x), reduz fotos enormes e limita prints muito compridos", () => {
-    expect(escalaDaLeitura(800, 1100)).toBe(3);
-    expect(escalaDaLeitura(1200, 1600)).toBe(2);
-    expect(escalaDaLeitura(2400, 3000)).toBe(1);
-    expect(escalaDaLeitura(7200, 4000)).toBeCloseTo(0.5, 5);
+  it("leva a imagem para uns 6 milhões de pixels: amplia prints (até 3x) e reduz fotos enormes", () => {
+    expect(escalaDaLeitura(1600, 217)).toBe(3); // lista de notas: larga, baixa e de letra pequena
+    expect(escalaDaLeitura(800, 1100)).toBeCloseTo(2.61, 2);
+    expect(escalaDaLeitura(1200, 1600)).toBeCloseTo(1.77, 2);
+    expect(escalaDaLeitura(4000, 3000)).toBeCloseTo(0.71, 2); // foto do celular
+    expect(escalaDaLeitura(3000, 100)).toBeCloseTo(1.6, 5); // muito larga: no máximo 4800 de largura
     const comprido = escalaDaLeitura(800, 9000);
-    expect(800 * comprido * 9000 * comprido).toBeLessThanOrEqual(14_000_000 + 1);
+    expect(800 * comprido * 9000 * comprido).toBeLessThanOrEqual(6_000_000 + 1);
   });
 
   it("tons de cinza com contraste esticado", () => {
@@ -24,7 +25,12 @@ describe("preparo da imagem", () => {
   it("modo escuro (letra clara no fundo escuro) é invertido", () => {
     const px = new Uint8ClampedArray([20, 20, 20, 255, 20, 20, 20, 255, 20, 20, 20, 255, 230, 230, 230, 255]);
     cinzaComContraste(px);
-    expect([px[0], px[12]]).toEqual([255, 0]);
+    expect([px[0], px[12]]).toEqual([235, 25]); // fundo claro, letra escura
+
+    // print nítido (letra preta): só vira cinza, sem esticar (bordas claras continuam claras)
+    const nitido = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255, 209, 213, 219, 255, 255, 255, 255, 255]);
+    cinzaComContraste(nitido);
+    expect([nitido[0], nitido[4], nitido[8]]).toEqual([255, 0, 212]);
   });
 });
 

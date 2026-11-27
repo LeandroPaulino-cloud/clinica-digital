@@ -1,16 +1,17 @@
 # Clínica Digital
 
-Site instalável (PWA) que transforma extratos bancários (.ofx ou planilha .xlsx) e prints de notas fiscais em planilhas,
+Site instalável (PWA) que transforma extratos bancários (.ofx ou planilha .xlsx) e notas fiscais (print, PDF ou XML) em planilhas,
 separadas por empresa (CNPJ) e por mês. Roda inteiro no navegador **Microsoft Edge ou Google Chrome** do computador.
 
 **Privacidade (LGPD):** nenhum dado sai do computador. Não há servidor, propaganda, analytics nem telemetria.
-Todos os arquivos do app (inclusive o leitor de imagens e o modelo de português) vêm do próprio site, e uma
+Todos os arquivos do app (inclusive o leitor de imagens, o modelo de português e o leitor de PDF) vêm do próprio site, e uma
 política de segurança (CSP) faz o navegador bloquear qualquer envio para outro endereço.
 
-> Estado atual (versão 0.3.1): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
-> internet e **importar extrato (.ofx ou planilha .xlsx do banco)** com prévia, "X novos, Y já existiam", proteção contra empresa errada e
-> desfazer. Próximas entregas: importar print/PDF/XML de nota, dashboard com dados, histórico por mês e
-> exportação .xlsx/.ods.
+> Estado atual (versão 0.4.0): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
+> internet, **importar extrato (.ofx ou planilha .xlsx do banco)** com prévia, "X novos, Y já existiam", proteção contra
+> empresa errada e desfazer, e **importar nota fiscal** (print colado com Ctrl+V, imagem, PDF ou XML; várias de uma vez)
+> com conferência ao lado da imagem, aviso de nota da outra empresa ou repetida, e desfazer.
+> Próxima entrega: dashboard com dados, histórico por mês e exportação .xlsx/.ods.
 
 ## Para quem usa
 
@@ -49,14 +50,18 @@ Publicação: cada envio para a branch `main` roda os testes e publica no GitHub
 
 Estrutura:
 
-- `src/regras/`: validações portadas do Python (CPF, CNPJ, datas, valores, texto de notas, XML de NFS-e) e leitores de extrato (OFX e planilha .xlsx).
+- `src/regras/`: validações portadas do Python (CPF, CNPJ, datas, valores, XML de NFS-e), leitores de extrato (OFX e
+  planilha .xlsx) e o leitor dos campos da nota (DANFSe) a partir do texto com posição (`linhas.ts`, `nota_texto.ts`).
 - `src/importar/`: importação em duas etapas (preparar e conferir, depois gravar).
 - `src/dados/`: banco IndexedDB (Dexie), deduplicação do extrato e formato do backup.
 - `src/pasta/`: pasta de trabalho (File System Access API), planilhas .xlsx (ExcelJS) e sincronização.
 - `src/plataforma/`: navegador suportado, armazenamento persistente e service worker.
-- `src/ocr/`: leitor de imagens (tesseract.js) com os arquivos servidos pelo próprio site.
+- `src/ocr/`: leitor de imagens (tesseract.js) e o preparo da imagem, com os arquivos servidos pelo próprio site.
+- `src/leitura/`: leitor de PDF (pdf.js), com o worker, os decodificadores e as fontes em `public/pdf/`
+  (copiados por `scripts/copiar_recursos.mjs`).
 - `src/telas/` e `src/componentes/`: interface em Svelte 5.
-- `tests/` (Vitest) e `e2e/` (Playwright). Amostras só com dados fictícios.
+- `tests/` (Vitest) e `e2e/` (Playwright). Amostras só com dados fictícios (o DANFSe de teste é montado em
+  `tests/danfse.ts`).
 
 Regras: versões exatas no `package-lock.json`; dados reais nunca entram no Git. As versões anteriores estão
 na branch `fase1-desktop` (app de desktop em Python) e na tag `v0-streamlit`, só neste computador.

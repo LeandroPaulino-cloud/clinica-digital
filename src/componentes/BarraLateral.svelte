@@ -102,6 +102,7 @@
   .lateral {
     position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 22px;
     background: var(--lateral); color: var(--lateral-texto); padding: 18px 12px 14px;
+    border-right: 1px solid var(--lateral-borda);
   }
   .marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 0; }
   .logo {
@@ -112,7 +113,7 @@
   .nome-app { color: var(--lateral-forte); font-family: var(--fonte-titulo); font-size: 15px; font-weight: 600; }
   .bloco { display: flex; flex-direction: column; gap: 2px; }
   .rotulo-bloco {
-    margin: 0 0 6px; padding: 0 8px; font-family: var(--fonte); font-size: 11px; font-weight: 600; color: #7d8aa0;
+    margin: 0 0 6px; padding: 0 8px; font-family: var(--fonte); font-size: 11px; font-weight: 600; color: var(--texto-3);
     text-transform: uppercase; letter-spacing: 0.06em;
   }
   .empresas { display: flex; flex-direction: column; gap: 4px; }
@@ -121,30 +122,31 @@
     background: transparent; color: var(--lateral-texto); border: 1px solid transparent; border-radius: var(--raio-p);
   }
   .empresa-item:hover { background: var(--lateral-2); }
-  .empresa-item.ativa { background: var(--lateral-2); border-color: var(--lateral-borda); color: var(--lateral-forte); }
-  .ponto { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08); }
+  .empresa-item.ativa { background: var(--superficie); border-color: var(--borda-forte); color: var(--lateral-forte);
+    box-shadow: var(--sombra-1); }
+  .ponto { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .textos { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   .textos .nome { font-size: 13px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-  .textos .cnpj { font-size: 11px; color: #8592a8; font-variant-numeric: tabular-nums; }
-  .empresa-item.ativa .cnpj { color: #a9b5c8; }
+  .textos .cnpj { font-size: 11px; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+  .empresa-item.ativa .cnpj { color: var(--texto-2); }
   .item {
     display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; cursor: pointer;
     background: transparent; color: var(--lateral-texto); border: 0; border-radius: var(--raio-p);
     font-size: 14px; font-weight: 500; text-align: left;
   }
   .item:hover { background: var(--lateral-2); color: var(--lateral-forte); }
-  .item.atual { background: #1d2c46; color: var(--lateral-forte); box-shadow: inset 2px 0 0 var(--acento); }
+  .item.atual { background: var(--acento-suave); color: var(--acento-texto); font-weight: 600; }
   .rodape { margin-top: auto; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--lateral-borda); padding-top: 10px; }
   .estado {
     display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; cursor: pointer; text-align: left;
     background: transparent; border: 0; border-radius: var(--raio-p); color: var(--lateral-texto); font-size: 12px;
   }
   .estado:hover { background: var(--lateral-2); }
-  .sinal { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex: none; background: #3fb27f; }
-  .estado.atencao .sinal { background: #f0b429; }
-  .estado.erro .sinal { background: #f0605d; }
-  .estado.andamento .sinal { background: #6ea8ff; }
+  .sinal { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex: none; background: #1f9d63; }
+  .estado.atencao .sinal { background: #e09b12; }
+  .estado.erro .sinal { background: var(--erro); }
+  .estado.andamento .sinal { background: var(--acento); }
   .estado-texto { display: flex; flex-direction: column; min-width: 0; }
-  .pasta { color: #7d8aa0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .versao { margin: 0; padding: 0 10px; font-size: 11px; color: #5f6d84; }
+  .pasta { color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .versao { margin: 0; padding: 0 10px; font-size: 11px; color: var(--texto-3); }
 </style>

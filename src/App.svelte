@@ -91,15 +91,18 @@
   .casca {
     display: grid; grid-template-columns: var(--largura-lateral) minmax(0, 1fr); min-height: 100vh;
     /* a cor da barra lateral vai até o fim da página, mesmo quando o conteúdo é mais comprido que a tela */
-    background: linear-gradient(to right, var(--lateral) var(--largura-lateral), transparent var(--largura-lateral));
+    background: linear-gradient(to right, var(--lateral) calc(var(--largura-lateral) - 1px),
+      var(--lateral-borda) calc(var(--largura-lateral) - 1px), var(--lateral-borda) var(--largura-lateral),
+      transparent var(--largura-lateral));
   }
   .principal { min-width: 0; }
   .linha-empresa { height: 3px; position: sticky; top: 0; z-index: 5; }
   .topo-simples {
-    display: flex; align-items: center; gap: 10px; padding: 14px 28px; background: var(--lateral); color: #fff;
+    display: flex; align-items: center; gap: 10px; padding: 14px 28px; background: var(--superficie); color: var(--texto);
+    border-bottom: 1px solid var(--borda);
   }
   .logo {
-    width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--acento);
+    width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: var(--acento); color: #fff;
     font-family: var(--fonte-titulo); font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
   }
   .nome-app { font-family: var(--fonte-titulo); font-size: 15px; font-weight: 600; }

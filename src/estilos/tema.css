@@ -1,6 +1,6 @@
 /*
   Visual da Clínica Digital: sistema de gestão financeira, sóbrio.
-  - Fundo cinza bem claro, cartões brancos com borda fina, uma cor de destaque (azul) e a barra lateral escura.
+  - Fundo cinza bem claro, cartões brancos com borda fina, uma cor de destaque (azul) e a barra lateral branca.
   - Texto base de 14px (Segoe UI Variable, a fonte do Windows 11: nada é baixado de fora), números alinhados.
   - Cantos de 6 a 8px, sombras quase invisíveis, ícones de traço (Lucide).
   - Continua usável pelo teclado: foco visível e contraste legível.
@@ -34,11 +34,12 @@
   --erro-suave: #fdeeee;
   --erro-borda: #f1b9bb;
 
-  --lateral: #0f1a2b;
-  --lateral-2: #17243a;
-  --lateral-texto: #b9c3d2;
-  --lateral-forte: #ffffff;
-  --lateral-borda: #23314a;
+  /* barra lateral clara: branca, separada do conteúdo por uma linha fina */
+  --lateral: #ffffff;
+  --lateral-2: #f2f4f7;
+  --lateral-texto: #4b5462;
+  --lateral-forte: #141922;
+  --lateral-borda: #e2e5ea;
 
   --raio: 8px;
   --raio-p: 6px;

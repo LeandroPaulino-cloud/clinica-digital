@@ -11,7 +11,7 @@ import { armazenamentoPersistente } from "./plataforma/armazenamento";
 import { verificarNavegador, type InfoNavegador } from "./plataforma/navegador";
 
 export type Tela = "carregando" | "nao-suportado" | "primeiro-uso" | "inicio" | "configuracoes" | "importar-extrato"
-  | "erro";
+  | "importar-nota" | "erro";
 
 export const clinica = new Clinica(new BancoClinica());
 export const sincronizador = new Sincronizador(clinica);

@@ -69,3 +69,43 @@ test("capturas da importação de planilha .xlsx", async () => {
     apagarPerfil(perfil);
   }
 });
+
+test("capturas da importação de nota fiscal", async () => {
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-cap-"));
+  try {
+    const { contexto, pagina } = await abrir(perfil);
+    await configurar(pagina);
+    const { DANFSE_PADRAO, htmlDanfse } = await import("../tests/danfse");
+    const p = await contexto.newPage();
+    await p.setContent(htmlDanfse({ ...DANFSE_PADRAO, valorServico: "R$ 400,00", descontoIncondicionado: "R$ 50,00" }, 1.5));
+    const png = await p.locator("#nota").screenshot();
+    await p.setContent(htmlDanfse({ ...DANFSE_PADRAO, numero: "981",
+      prestador: { cnpj: "45.287.196/0001-85", nome: "CONSULTORIO EXEMPLO NORTE LTDA" } }, 4 / 3));
+    const pdf = join(perfil, "DANFSe 981.pdf");
+    writeFileSync(pdf, await p.pdf({ format: "A4", printBackground: true }));
+    await p.close();
+
+    await pagina.getByRole("button", { name: "Importar nota fiscal (print, PDF ou XML)" }).click();
+    await pagina.screenshot({ path: join(destino!, "7-nota-escolher.png") });
+    await pagina.evaluate((b64) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "image.png", { type: "image/png" }));
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt }));
+    }, png.toString("base64"));
+    await expect(pagina.getByRole("heading", { name: "Confira a nota antes de gravar" })).toBeVisible({ timeout: 120_000 });
+    await pagina.screenshot({ path: join(destino!, "8-nota-conferir.png") });
+    await pagina.getByRole("button", { name: /^Gravar nota/ }).click();
+    await pagina.screenshot({ path: join(destino!, "9-nota-erro-forma.png"), fullPage: true });
+    await pagina.getByRole("radio", { name: "Pix" }).check();
+    await pagina.getByRole("button", { name: /^Gravar nota/ }).click();
+    await expect(pagina.getByRole("heading", { name: "✓ Nota gravada" })).toBeVisible();
+    await pagina.screenshot({ path: join(destino!, "10-nota-fim.png") });
+    await pagina.getByRole("button", { name: "Importar mais notas" }).click();
+    await pagina.locator('input[type="file"]').setInputFiles(pdf);
+    await expect(pagina.getByRole("heading", { name: "Confira a nota antes de gravar" })).toBeVisible({ timeout: 60_000 });
+    await pagina.screenshot({ path: join(destino!, "11-nota-outra-empresa.png"), fullPage: true });
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});

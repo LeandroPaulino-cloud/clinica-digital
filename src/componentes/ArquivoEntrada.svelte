@@ -1,18 +1,23 @@
-<!-- Área grande para escolher um arquivo: botão (teclado) ou arrastar e soltar. -->
+<!-- Área grande para escolher arquivos: botão (teclado) ou arrastar e soltar. Com `multiplos`, aceita vários. -->
 <script lang="ts">
-  let { aceita, textoBotao, dica, aoEscolher }: {
+  let { aceita, textoBotao, dica, multiplos = false, aoEscolher, aoEscolherVarios }: {
     aceita: string;
     textoBotao: string;
     dica: string;
-    aoEscolher: (arquivo: File) => void;
+    multiplos?: boolean;
+    aoEscolher?: (arquivo: File) => void;
+    aoEscolherVarios?: (arquivos: File[]) => void;
   } = $props();
 
   let entrada: HTMLInputElement | undefined = $state();
   let arrastando = $state(false);
 
   function escolheu(lista: FileList | null | undefined) {
-    const arquivo = lista?.[0];
-    if (arquivo) aoEscolher(arquivo);
+    const arquivos = [...(lista ?? [])];
+    if (arquivos.length) {
+      if (multiplos && aoEscolherVarios) aoEscolherVarios(arquivos);
+      else aoEscolher?.(arquivos[0]!);
+    }
     if (entrada) entrada.value = ""; // permite escolher o mesmo arquivo de novo
   }
 </script>
@@ -30,8 +35,8 @@
     <span class="icone" aria-hidden="true">📄</span> {textoBotao}
   </button>
   <p class="suave" style="margin: 0">{dica}</p>
-  <input bind:this={entrada} type="file" accept={aceita} class="escondido" tabindex="-1" aria-hidden="true"
-    onchange={(e) => escolheu(e.currentTarget.files)} />
+  <input bind:this={entrada} type="file" accept={aceita} multiple={multiplos} class="escondido" tabindex="-1"
+    aria-hidden="true" onchange={(e) => escolheu(e.currentTarget.files)} />
 </div>
 
 <style>

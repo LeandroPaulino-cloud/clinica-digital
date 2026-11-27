@@ -1,4 +1,4 @@
-<!-- Tela inicial: seletor de empresa, resumo do mês (vazio por enquanto) e os botões de importação (em breve). -->
+<!-- Tela inicial: seletor de empresa, resumo do mês e os botões de importação (extrato e nota fiscal). -->
 <script lang="ts">
   import { avisar } from "../avisos.svelte";
   import AvisoPasta from "../componentes/AvisoPasta.svelte";
@@ -40,8 +40,6 @@
     mostrarLembrete = false;
     avisar("Ótimo! O próximo lembrete será daqui a um mês.", "sucesso");
   }
-
-  const emBreve = () => avisar("Em breve: esta função chega na próxima versão do app.");
 </script>
 
 <div class="conteudo">
@@ -84,9 +82,8 @@
       <button type="button" class="botao grande" onclick={() => irPara("importar-extrato")}>
         <span class="icone" aria-hidden="true">🏦</span> Importar extrato (.ofx ou .xlsx)
       </button>
-      <button type="button" class="botao grande" aria-disabled="true" aria-describedby="em-breve" onclick={emBreve}>
-        <span class="icone" aria-hidden="true">🧾</span> Importar print de nota
-        <span class="selo-breve" id="em-breve">Em breve</span>
+      <button type="button" class="botao grande" onclick={() => irPara("importar-nota")}>
+        <span class="icone" aria-hidden="true">🧾</span> Importar nota fiscal (print, PDF ou XML)
       </button>
     </div>
   </section>

@@ -1,7 +1,7 @@
 /**
  * Regras para achar dados em texto corrido (por exemplo, o texto lido de um print de nota fiscal).
  * Tudo local: palavras-chave e expressões regulares. Portado de normalizador/regras_texto.py.
- * A montagem da nota a partir destas regras entra na fase do "Importar print de nota".
+ * Usadas como reserva em nota_texto.ts, quando a nota não tem os quadros do DANFSe.
  */
 
 import { chave, cnpjValido, cpfValido, formatarCnpj, parseValor, RE_DATA, semAcento } from "./validacao";

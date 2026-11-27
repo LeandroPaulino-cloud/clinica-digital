@@ -16,6 +16,8 @@ export interface Palavra {
   y1: number;
   /** Confiança da leitura (0 a 100). Texto do PDF é 100. */
   conf?: number;
+  /** Letras em laranja (o nome do paciente na lista de notas do sistema da clínica). */
+  laranja?: boolean;
 }
 
 export interface Trecho {
@@ -24,6 +26,8 @@ export interface Trecho {
   x1: number;
   /** A menor confiança entre as palavras do trecho. */
   conf: number;
+  /** A maior parte das palavras do trecho está em laranja. */
+  laranja?: boolean;
 }
 
 export interface Linha {
@@ -75,6 +79,7 @@ export function agruparLinhas(palavras: Palavra[], opcoes: OpcoesAgrupar = {}): 
     const altura = mediana(g.palavras.map((p) => p.y1 - p.y0)) || g.altura;
     const ordenadas = [...g.palavras].sort((a, b) => a.x0 - b.x0);
     const trechos: Trecho[] = [];
+    const laranjas = new Map<Trecho, [number, number]>(); // [palavras em laranja, total]
     let atual: Trecho | null = null;
     for (const p of ordenadas) {
       const distancia = atual ? p.x0 - atual.x1 : Infinity;
@@ -87,7 +92,10 @@ export function agruparLinhas(palavras: Palavra[], opcoes: OpcoesAgrupar = {}): 
         atual = { texto: p.texto, x0: p.x0, x1: p.x1, conf: p.conf };
         trechos.push(atual);
       }
+      const [l, t] = laranjas.get(atual) ?? [0, 0];
+      laranjas.set(atual, [l + (p.laranja ? 1 : 0), t + 1]);
     }
+    for (const [t, [l, total]] of laranjas) if (l > 0 && l * 2 >= total) t.laranja = true;
     return {
       y0: Math.min(...g.palavras.map((p) => p.y0)),
       y1: Math.max(...g.palavras.map((p) => p.y1)),

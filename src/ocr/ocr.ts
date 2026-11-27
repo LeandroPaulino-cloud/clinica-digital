@@ -10,6 +10,7 @@
 import type { Worker } from "tesseract.js";
 
 import { agruparLinhas, type Linha, type Palavra } from "../regras/linhas";
+import { corDaTinta, ehLaranja, type ImagemPreparada } from "./imagem";
 
 const BASE = import.meta.env.BASE_URL; // ex.: "/clinica-digital/"
 const DESLIGAR_DEPOIS_MS = 90_000;
@@ -77,16 +78,21 @@ export async function lerImagem(imagem: ImagemOcr, aoProgredir?: (fracao: number
   return { texto: data.text, confianca: data.confidence };
 }
 
-/** Lê a imagem guardando a posição de cada palavra (para achar o valor embaixo de cada título da nota). */
-export async function lerImagemComPosicao(imagem: ImagemOcr, aoProgredir?: (fracao: number) => void)
+/** Lê a imagem guardando a posição de cada palavra (para achar o valor embaixo de cada título da nota) e se a
+ *  palavra está em laranja (o nome do paciente na lista de notas). */
+export async function lerImagemComPosicao(imagem: ImagemPreparada, aoProgredir?: (fracao: number) => void)
   : Promise<LeituraComPosicao> {
-  const data = await reconhecer(imagem, true, aoProgredir);
+  const data = await reconhecer(imagem.canvas, true, aoProgredir);
+  const e = imagem.escala;
   const palavras: Palavra[] = [];
   for (const bloco of data.blocks ?? []) {
     for (const paragrafo of bloco.paragraphs) {
       for (const linha of paragrafo.lines) {
         for (const p of linha.words) {
-          palavras.push({ texto: p.text, x0: p.bbox.x0, y0: p.bbox.y0, x1: p.bbox.x1, y1: p.bbox.y1, conf: p.confidence });
+          const cor = corDaTinta(imagem.original, { x0: p.bbox.x0 / e, y0: p.bbox.y0 / e, x1: p.bbox.x1 / e,
+            y1: p.bbox.y1 / e });
+          palavras.push({ texto: p.text, x0: p.bbox.x0, y0: p.bbox.y0, x1: p.bbox.x1, y1: p.bbox.y1, conf: p.confidence,
+            laranja: ehLaranja(cor) });
         }
       }
     }

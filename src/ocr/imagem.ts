@@ -5,6 +5,63 @@
 
 export class ImagemInvalida extends Error {}
 
+/** A imagem pronta para o OCR, a escala usada e os pixels coloridos originais (para saber a cor das palavras). */
+export interface ImagemPreparada {
+  canvas: HTMLCanvasElement;
+  escala: number;
+  original: PixelsColoridos;
+}
+
+export interface PixelsColoridos {
+  dados: Uint8ClampedArray;
+  largura: number;
+  altura: number;
+}
+
+export interface Cor { r: number; g: number; b: number }
+
+/**
+ * Cor da tinta (as letras) dentro de um retângulo da imagem original: a média dos pixels bem mais escuros que o
+ * fundo do retângulo. Devolve null se não houver letras ali.
+ */
+export function corDaTinta(img: PixelsColoridos, caixa: { x0: number; y0: number; x1: number; y1: number }): Cor | null {
+  const x0 = Math.max(0, Math.floor(caixa.x0));
+  const y0 = Math.max(0, Math.floor(caixa.y0));
+  const x1 = Math.min(img.largura, Math.ceil(caixa.x1));
+  const y1 = Math.min(img.altura, Math.ceil(caixa.y1));
+  if (x1 <= x0 || y1 <= y0) return null;
+  const luz: number[] = [];
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const k = (y * img.largura + x) * 4;
+      luz.push(img.dados[k]! * 0.299 + img.dados[k + 1]! * 0.587 + img.dados[k + 2]! * 0.114);
+    }
+  }
+  const fundo = [...luz].sort((a, b) => a - b)[Math.floor(luz.length * 0.85)]!;
+  let r = 0, g = 0, b = 0, n = 0, i = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++, i++) {
+      if (luz[i]! > fundo - 50) continue;
+      const k = (y * img.largura + x) * 4;
+      r += img.dados[k]!; g += img.dados[k + 1]!; b += img.dados[k + 2]!; n++;
+    }
+  }
+  return n >= 4 ? { r: r / n, g: g / n, b: b / n } : null;
+}
+
+/** Laranja ou vermelho-alaranjado (o nome do paciente na lista de notas do sistema da clínica). */
+export function ehLaranja(c: Cor | null): boolean {
+  if (!c) return false;
+  const r = c.r / 255, g = c.g / 255, b = c.b / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return false;
+  const s = (max - min) / (1 - Math.abs(2 * l - 1));
+  let h = max === r ? ((g - b) / (max - min)) % 6 : max === g ? (b - r) / (max - min) + 2 : (r - g) / (max - min) + 4;
+  h = (h * 60 + 360) % 360;
+  return (h <= 42 || h >= 345) && s >= 0.4 && l >= 0.28 && l <= 0.78;
+}
+
 /** Largura boa para a leitura: prints pequenos são ampliados até isso (no máximo 3 vezes). */
 const LARGURA_ALVO = 2400;
 const LARGURA_MAXIMA = 3600;
@@ -52,7 +109,7 @@ export function cinzaComContraste(pixels: Uint8ClampedArray): void {
 }
 
 /** Imagem (arquivo, print colado ou página de PDF) pronta para o OCR. */
-export async function prepararImagem(origem: Blob | HTMLCanvasElement): Promise<HTMLCanvasElement> {
+export async function prepararImagem(origem: Blob | HTMLCanvasElement): Promise<ImagemPreparada> {
   let fonte: CanvasImageSource;
   let largura: number;
   let altura: number;
@@ -72,6 +129,15 @@ export async function prepararImagem(origem: Blob | HTMLCanvasElement): Promise<
     largura = origem.width;
     altura = origem.height;
   }
+  // os pixels coloridos, no tamanho original (a cor das letras ajuda a achar o nome do paciente)
+  const copia = document.createElement("canvas");
+  copia.width = largura;
+  copia.height = altura;
+  const ctxCopia = copia.getContext("2d", { willReadFrequently: true })!;
+  ctxCopia.fillStyle = "#ffffff";
+  ctxCopia.fillRect(0, 0, largura, altura);
+  ctxCopia.drawImage(fonte, 0, 0);
+  const original: PixelsColoridos = { dados: ctxCopia.getImageData(0, 0, largura, altura).data, largura, altura };
   const escala = escalaDaLeitura(largura, altura);
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(largura * escala));
@@ -86,5 +152,5 @@ export async function prepararImagem(origem: Blob | HTMLCanvasElement): Promise<
   const dados = ctx.getImageData(0, 0, canvas.width, canvas.height);
   cinzaComContraste(dados.data);
   ctx.putImageData(dados, 0, 0);
-  return canvas;
+  return { canvas, escala, original };
 }

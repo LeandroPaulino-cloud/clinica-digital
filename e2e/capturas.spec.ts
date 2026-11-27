@@ -109,3 +109,47 @@ test("capturas da importação de nota fiscal", async () => {
     apagarPerfil(perfil);
   }
 });
+
+/** Extrato fictício com lançamentos nos últimos 7 meses (para o gráfico). */
+function extratoVariosMeses(pasta: string): string {
+  const h = new Date();
+  const linhas: string[] = [];
+  for (let k = 6; k >= 0; k--) {
+    const d = new Date(h.getFullYear(), h.getMonth() - k, 1);
+    const mes = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const ent = [1800, 2400, 2100, 3200, 2800, 3500, 1550][6 - k]!;
+    const sai = [900, 1300, 2600, 1500, 1700, 1900, 190][6 - k]!;
+    linhas.push(`<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>${mes}05<TRNAMT>${ent}.00<FITID>E${k}<MEMO>PIX RECEBIDO PACIENTE TESTE</STMTTRN>`);
+    linhas.push(`<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>${mes}10<TRNAMT>-${sai}.90<FITID>S${k}<MEMO>PAGAMENTO FORNECEDOR EXEMPLO</STMTTRN>`);
+  }
+  const arquivo = join(pasta, "extrato-meses.ofx");
+  writeFileSync(arquivo, `<OFX><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>0341<BRANCHID>1234<ACCTID>12345-6</BANKACCTFROM><BANKTRANLIST>${linhas.join("\n")}</BANKTRANLIST></STMTRS></OFX>`);
+  return arquivo;
+}
+
+test("capturas do painel, histórico e exportação", async () => {
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-cap-"));
+  try {
+    const { contexto, pagina } = await abrir(perfil);
+    await configurar(pagina);
+    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
+    await pagina.locator('input[type="file"]').setInputFiles(extratoVariosMeses(perfil));
+    await pagina.getByRole("button", { name: /^Importar na empresa/ }).click();
+    await expect(pagina.getByRole("heading", { name: "✓ Extrato importado" })).toBeVisible();
+    await pagina.getByRole("button", { name: "Voltar ao início" }).last().click();
+    await pagina.locator(".notificacao button").evaluateAll((bs) => bs.forEach((b) => (b as HTMLButtonElement).click()));
+    await pagina.getByRole("heading", { name: /Resumo de/ }).scrollIntoViewIfNeeded();
+    await pagina.screenshot({ path: join(destino!, "12-painel.png"), fullPage: true });
+    await pagina.locator("g.mes").nth(8).hover();
+    await pagina.screenshot({ path: join(destino!, "13-painel-dica.png") });
+    await pagina.getByRole("button", { name: "Ver como tabela" }).click();
+    await pagina.screenshot({ path: join(destino!, "14-painel-tabela.png"), fullPage: true });
+    await pagina.getByRole("button", { name: "Histórico de todos os meses" }).click();
+    await pagina.screenshot({ path: join(destino!, "15-historico.png"), fullPage: true });
+    await pagina.getByRole("button", { name: /^Ver / }).first().click();
+    await pagina.screenshot({ path: join(destino!, "16-historico-mes.png"), fullPage: true });
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});

@@ -6,7 +6,7 @@
  * Trocar a empresa ativa é só uma preferência: não dispara backup.
  */
 
-import { cnpjValido, formatarCnpj, soAlfanum } from "../regras/validacao";
+import { chave, cnpjValido, formatarCnpj, soAlfanum } from "../regras/validacao";
 import { type BancoClinica, type Empresa, type Importacao, type LancamentoExtrato, type Nota, type OrigemNota,
   type Posicao, TIPOS_EXTRATO } from "./db";
 import { calcularChavesDedup } from "./dedup";
@@ -54,6 +54,29 @@ export interface NovoLancamento {
   descricao?: string | null;
   fitid?: string | null;
   tipo?: string | null;
+}
+
+export interface NovaNota {
+  nome?: string | null;
+  cpf?: string | null;
+  data: string; // AAAA-MM-DD
+  formaPagamento?: string | null;
+  valorCentavos: number;
+}
+
+export interface OrigemNotaImportada {
+  tipo: "print" | "pdf" | "xml";
+  arquivo?: string | null;
+  /** Impressão digital do arquivo (com ":n" quando o arquivo tem várias notas). */
+  hash?: string | null;
+  numeroNota?: string | null;
+  confiancaOcr?: number | null;
+}
+
+/** Nota já gravada que parece ser a mesma, e por quê. */
+export interface NotaParecida {
+  nota: Nota;
+  motivo: string;
 }
 
 export type OuvinteGravacao = (empresasAfetadas: Set<number>) => void;
@@ -287,23 +310,72 @@ export class Clinica {
   }
 
   // ------------------------------------------------------------------ notas
-  async inserirNota(empresaId: number, nota: {
-    nome?: string | null; cpf?: string | null; data: string; formaPagamento?: string | null; valorCentavos: number;
-  }, origem: OrigemNota, extras: Partial<Pick<Nota, "numeroNota" | "arquivoOrigem" | "hashArquivo" | "confiancaOcr"
-    | "conferido" | "importacaoId">> = {}): Promise<number> {
+  private registroNota(empresaId: number, nota: NovaNota, origem: OrigemNota, extras: Partial<Pick<Nota, "numeroNota"
+    | "arquivoOrigem" | "hashArquivo" | "confiancaOcr" | "conferido" | "importacaoId">>): Nota {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nota.data ?? "") || !Number.isInteger(nota.valorCentavos)) {
       throw new DadosInvalidos("A nota precisa ter data e valor total.");
     }
     const t = agora();
-    const id = await this.db.notas.add({
+    return {
       empresaId, competencia: nota.data.slice(0, 7), nome: nota.nome ?? null, cpf: nota.cpf ?? null, data: nota.data,
       formaPagamento: nota.formaPagamento ?? null, valorCentavos: nota.valorCentavos, origem,
       numeroNota: extras.numeroNota ?? null, arquivoOrigem: extras.arquivoOrigem ?? null,
       hashArquivo: extras.hashArquivo ?? null, confiancaOcr: extras.confiancaOcr ?? null,
       conferido: extras.conferido ?? false, criadoEm: t, atualizadoEm: t, importacaoId: extras.importacaoId ?? null,
-    });
+    };
+  }
+
+  async inserirNota(empresaId: number, nota: NovaNota, origem: OrigemNota, extras: Partial<Pick<Nota, "numeroNota"
+    | "arquivoOrigem" | "hashArquivo" | "confiancaOcr" | "conferido" | "importacaoId">> = {}): Promise<number> {
+    const id = await this.db.notas.add(this.registroNota(empresaId, nota, origem, extras));
     this.avisarGravacao([empresaId]);
     return id;
+  }
+
+  /** Grava uma nota conferida pela pessoa, registrando a importação (para poder desfazer). */
+  async gravarNotaImportada(empresaId: number, nota: NovaNota, origem: OrigemNotaImportada)
+    : Promise<{ notaId: number; importacaoId: number }> {
+    if (!(await this.db.empresas.get(empresaId))) throw new DadosInvalidos("Empresa não encontrada.");
+    this.registroNota(empresaId, nota, origem.tipo, {}); // valida antes de abrir a transação
+    let notaId = 0;
+    let importacaoId = 0;
+    await this.db.transaction("rw", this.db.notas, this.db.importacoes, async () => {
+      importacaoId = await this.db.importacoes.add({
+        empresaId, tipo: origem.tipo, arquivo: origem.arquivo ?? null, hashArquivo: origem.hash ?? null, banco: null,
+        conta: null, inicio: nota.data, fim: nota.data, novos: 1, jaExistiam: 0, criadoEm: agora(), desfeitaEm: null,
+      });
+      notaId = await this.db.notas.add(this.registroNota(empresaId, nota, origem.tipo, {
+        numeroNota: origem.numeroNota ?? null, arquivoOrigem: origem.arquivo ?? null, hashArquivo: origem.hash ?? null,
+        confiancaOcr: origem.confiancaOcr ?? null, conferido: true, importacaoId,
+      }));
+    });
+    this.avisarGravacao([empresaId]);
+    return { notaId, importacaoId };
+  }
+
+  /**
+   * Notas já gravadas que parecem ser esta (para avisar antes de gravar de novo):
+   * - o mesmo arquivo (em qualquer empresa);
+   * - na mesma empresa, o mesmo número de nota;
+   * - na mesma empresa, a mesma data e o mesmo valor, do mesmo paciente (CPF ou, sem CPF, o nome).
+   */
+  async notasParecidas(empresaId: number, n: { hash?: string | null; numeroNota?: string | null; data?: string | null;
+    valorCentavos?: number | null; cpf?: string | null; nome?: string | null }): Promise<NotaParecida[]> {
+    const numero = (s: string | null | undefined) => (s ?? "").replace(/\D/g, "").replace(/^0+/, "");
+    const doc = (s: string | null | undefined) => soAlfanum(s ?? "");
+    const mesmaPessoa = (x: Nota) => (doc(x.cpf) && doc(n.cpf) ? doc(x.cpf) === doc(n.cpf)
+      : chave(x.nome) === chave(n.nome));
+    const achadas: NotaParecida[] = [];
+    await this.db.notas.each((x) => {
+      if (n.hash && x.hashArquivo === n.hash) achadas.push({ nota: x, motivo: "é o mesmo arquivo" });
+      else if (x.empresaId !== empresaId) return;
+      else if (numero(n.numeroNota) && numero(x.numeroNota) === numero(n.numeroNota)) {
+        achadas.push({ nota: x, motivo: "tem o mesmo número de nota" });
+      } else if (n.data && x.data === n.data && x.valorCentavos === n.valorCentavos && mesmaPessoa(x)) {
+        achadas.push({ nota: x, motivo: "tem a mesma data, o mesmo valor e o mesmo paciente" });
+      }
+    });
+    return achadas;
   }
 
   // ------------------------------------------------------------------ consultas (dashboard / histórico)

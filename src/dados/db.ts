@@ -51,7 +51,7 @@ export interface LancamentoExtrato {
   importacaoId: number | null;
 }
 
-export type OrigemNota = "print" | "xml" | "manual";
+export type OrigemNota = "print" | "pdf" | "xml" | "manual";
 
 export interface Nota {
   id?: number;
@@ -77,6 +77,9 @@ export type TipoImportacao = "ofx" | "xlsx" | "print" | "pdf" | "xml";
 
 /** Importações que trazem lançamentos do extrato do banco. */
 export const TIPOS_EXTRATO: readonly TipoImportacao[] = ["ofx", "xlsx"];
+
+/** Importações de nota fiscal (uma nota por importação, para poder desfazer cada uma). */
+export const TIPOS_NOTA: readonly TipoImportacao[] = ["print", "pdf", "xml"];
 
 /** Uma importação (um arquivo de extrato, um print ou um XML), para mostrar o histórico e poder desfazer. */
 export interface Importacao {

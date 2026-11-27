@@ -15,7 +15,8 @@ const FORMATO_DINHEIRO = '"R$" #,##0.00;[Red]-"R$" #,##0.00';
 const FORMATO_DATA = "dd/mm/yyyy";
 const FORMATO_MES = "mm/yyyy";
 
-const NOMES_ORIGEM: Record<Nota["origem"], string> = { print: "Print", xml: "XML da nota", manual: "Digitada" };
+const NOMES_ORIGEM: Record<Nota["origem"], string> = { print: "Print", pdf: "PDF da nota", xml: "XML da nota",
+  manual: "Digitada" };
 
 /** "2026-11-05" -> data do Excel (sem fuso: o ExcelJS trata a data como UTC). */
 function data(iso: string): Date {

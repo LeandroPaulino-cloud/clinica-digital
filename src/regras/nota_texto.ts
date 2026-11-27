@@ -56,6 +56,10 @@ export interface NotaExtraida {
 }
 
 export const POUCO_NITIDO = "A leitura deste campo ficou pouco nítida. Confira com a nota.";
+
+/** Aviso quando o valor do serviço e o valor líquido (o que foi pago) são diferentes. */
+export const avisoLiquido = (servico: number, liquido: number) => `A nota tem valor do serviço `
+  + `${formatarDinheiro(servico)} e valor líquido ${formatarDinheiro(liquido)}. Usei o valor líquido (o que foi pago).`;
 const CONF_MINIMA = 75;
 
 // --------------------------------------------------------------------------- rótulos e seções
@@ -373,10 +377,7 @@ export function extrairNota(linhas: Linha[], cnpjsEmpresas: string[] = []): Nota
   if (vLiq !== null || vServ !== null) {
     valorCentavos = vLiq ?? vServ;
     nitido((vLiq !== null ? liq : serv)!, "valor");
-    if (vLiq !== null && vServ !== null && vLiq !== vServ) {
-      confira.valor = `A nota tem valor do serviço ${formatarDinheiro(vServ)} e valor líquido ${formatarDinheiro(vLiq)}. `
-        + "Usei o valor líquido (o que foi pago).";
-    }
+    if (vLiq !== null && vServ !== null && vLiq !== vServ) confira.valor = avisoLiquido(vServ, vLiq);
   } else {
     const v = valorPrincipal(corrigido);
     const c = v ? parseValor(v) : null;

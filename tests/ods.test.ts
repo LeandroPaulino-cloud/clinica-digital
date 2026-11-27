@@ -19,7 +19,7 @@ describe("planilha .ods", () => {
   it("mimetype primeiro e sem compactação; todos os XML bem formados", () => {
     const ods = gerarOds(abasDaEmpresa(extrato, notas), "Consultório & Cia");
     expect([...ods.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
-    expect(ods[8] | (ods[9]! << 8)).toBe(0); // método 0 = sem compactação
+    expect(ods[8]! | (ods[9]! << 8)).toBe(0); // método 0 = sem compactação
     expect(strFromU8(ods.slice(30, 38))).toBe("mimetype");
     expect(strFromU8(ods.slice(38, 38 + 46))).toBe("application/vnd.oasis.opendocument.spreadsheet");
     const arquivos = unzipSync(ods);

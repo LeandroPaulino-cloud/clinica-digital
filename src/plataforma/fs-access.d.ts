@@ -17,6 +17,13 @@ interface Window {
     mode?: ModoPermissao;
     startIn?: "desktop" | "documents" | "downloads" | "music" | "pictures" | "videos" | FileSystemHandle;
   }): Promise<FileSystemDirectoryHandle>;
+  showSaveFilePicker?(opcoes?: {
+    suggestedName?: string;
+    id?: string;
+    startIn?: "desktop" | "documents" | "downloads" | FileSystemHandle;
+    types?: { description?: string; accept: Record<string, string[]> }[];
+    excludeAcceptAllOption?: boolean;
+  }): Promise<FileSystemFileHandle>;
 }
 
 interface NavigatorUAData {

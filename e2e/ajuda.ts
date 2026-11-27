@@ -14,6 +14,12 @@ function pastaFalsa() {
     const raiz = await navigator.storage.getDirectory();
     return raiz.getDirectoryHandle("Planilhas Clinica", { create: true });
   };
+  // "Salvar como": grava na pasta interna "Exportados", com o nome sugerido
+  window.showSaveFilePicker = async (opcoes) => {
+    const raiz = await navigator.storage.getDirectory();
+    const pasta = await raiz.getDirectoryHandle("Exportados", { create: true });
+    return pasta.getFileHandle(opcoes?.suggestedName ?? "sem-nome", { create: true });
+  };
 }
 
 export interface Sessao {
@@ -60,17 +66,23 @@ export async function arquivosDaPasta(pagina: Page): Promise<string[]> {
   });
 }
 
-/** Lê uma planilha da pasta (OPFS) e devolve as linhas de uma aba. */
-export async function linhasDaPlanilha(pagina: Page, arquivo: string, aba: string): Promise<unknown[][]> {
-  const base64 = await pagina.evaluate(async (nome) => {
-    const pasta = await (await navigator.storage.getDirectory()).getDirectoryHandle("Planilhas Clinica");
-    const bytes = new Uint8Array(await (await (await pasta.getFileHandle(nome)).getFile()).arrayBuffer());
+/** Bytes de um arquivo de uma pasta interna do navegador (OPFS). */
+export async function bytesDoArquivo(pagina: Page, arquivo: string, pasta = "Planilhas Clinica"): Promise<Buffer> {
+  const base64 = await pagina.evaluate(async ([nome, dir]) => {
+    const p = await (await navigator.storage.getDirectory()).getDirectoryHandle(dir!);
+    const bytes = new Uint8Array(await (await (await p.getFileHandle(nome!)).getFile()).arrayBuffer());
     let s = "";
     for (const b of bytes) s += String.fromCharCode(b);
     return btoa(s);
-  }, arquivo);
+  }, [arquivo, pasta]);
+  return Buffer.from(base64, "base64");
+}
+
+/** Lê uma planilha .xlsx da pasta (OPFS) e devolve as linhas de uma aba. */
+export async function linhasDaPlanilha(pagina: Page, arquivo: string, aba: string, pasta = "Planilhas Clinica")
+  : Promise<unknown[][]> {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(Buffer.from(base64, "base64") as unknown as ArrayBuffer);
+  await wb.xlsx.load(await bytesDoArquivo(pagina, arquivo, pasta) as unknown as ArrayBuffer);
   const linhas: unknown[][] = [];
   wb.getWorksheet(aba)?.eachRow((linha) => linhas.push((linha.values as unknown[]).slice(1)));
   return linhas;

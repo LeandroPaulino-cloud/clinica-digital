@@ -148,6 +148,10 @@ test("capturas do painel, histórico e exportação", async () => {
     await pagina.screenshot({ path: join(destino!, "15-historico.png"), fullPage: true });
     await pagina.getByRole("button", { name: /^Ver / }).first().click();
     await pagina.screenshot({ path: join(destino!, "16-historico-mes.png"), fullPage: true });
+    await pagina.getByRole("button", { name: "Voltar ao início" }).last().click();
+    await pagina.getByRole("button", { name: "Exportar planilha (.xlsx ou .ods)" }).click();
+    await pagina.getByRole("radio", { name: "Um mês só" }).check();
+    await pagina.screenshot({ path: join(destino!, "17-exportar.png"), fullPage: true });
     await contexto.close();
   } finally {
     apagarPerfil(perfil);

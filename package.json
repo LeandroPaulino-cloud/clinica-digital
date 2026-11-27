@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "preparar": "node scripts/copiar_ocr.mjs",
+    "preparar": "node scripts/copiar_recursos.mjs",
     "dev": "npm run preparar && vite",
     "build": "npm run preparar && vite build",
     "preview": "vite preview",
@@ -21,6 +21,7 @@
     "@tesseract.js-data/por": "1.0.0",
     "dexie": "4.4.7",
     "exceljs": "4.4.0",
+    "pdfjs-dist": "6.5.438",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0"
   },

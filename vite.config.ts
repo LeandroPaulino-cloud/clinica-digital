@@ -60,16 +60,22 @@ export default defineConfig({
       },
       workbox: {
         // Tudo o que o app precisa fica no cache na primeira visita (funciona sem internet depois),
-        // inclusive o motor do OCR e o modelo de português.
+        // inclusive o motor do OCR, o modelo de português e o leitor de PDF.
         globPatterns: ["**/*.{js,css,html,png,svg,ico,webmanifest}", "ocr/worker.min.js",
-          "ocr/tesseract-core-relaxedsimd-lstm.wasm.js", "ocr/por.traineddata.gz"],
-        globIgnores: ["ocr/tesseract-core-simd-lstm.wasm.js", "ocr/tesseract-core-lstm.wasm.js"],
+          "ocr/tesseract-core-relaxedsimd-lstm.wasm.js", "ocr/por.traineddata.gz", "pdf/wasm/*.wasm"],
+        globIgnores: ["ocr/tesseract-core-simd-lstm.wasm.js", "ocr/tesseract-core-lstm.wasm.js",
+          "pdf/wasm/*_nowasm_fallback.js"],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-        // Variantes de reserva do motor do OCR: só entram no cache se algum dia forem usadas.
+        // Reservas (variantes do motor do OCR, decodificadores sem wasm e fontes padrão do PDF):
+        // só entram no cache se algum dia forem usadas.
         runtimeCaching: [{
           urlPattern: /\/ocr\/.*\.wasm\.js$/,
           handler: "CacheFirst",
           options: { cacheName: "ocr-reserva" },
+        }, {
+          urlPattern: /\/pdf\/(fontes\/|wasm\/.*_nowasm_fallback\.js$)/,
+          handler: "CacheFirst",
+          options: { cacheName: "pdf-reserva" },
         }],
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,

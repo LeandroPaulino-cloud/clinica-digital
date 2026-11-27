@@ -94,7 +94,8 @@ export function normalizarNome(nome: unknown): string {
   const letras = [...s].filter((c) => /\p{L}/u.test(c));
   if (letras.length && !(letras.every(eMaiuscula) || letras.every(eMinuscula))) return s;
   return s.toLowerCase().split(" ")
-    .map((p, i) => (i > 0 && PARTICULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    // maiúscula na primeira LETRA da palavra: "(menor)" -> "(Menor)"
+    .map((p, i) => (i > 0 && PARTICULAS.has(p) ? p : p.replace(/\p{L}/u, (c) => c.toUpperCase())))
     .join(" ");
 }
 

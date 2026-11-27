@@ -89,11 +89,8 @@
 <style>
   main:focus { outline: none; }
   .casca {
-    display: grid; grid-template-columns: var(--largura-lateral) minmax(0, 1fr); min-height: 100vh;
-    /* a cor da barra lateral vai até o fim da página, mesmo quando o conteúdo é mais comprido que a tela */
-    background: linear-gradient(to right, var(--lateral) calc(var(--largura-lateral) - 1px),
-      var(--lateral-borda) calc(var(--largura-lateral) - 1px), var(--lateral-borda) var(--largura-lateral),
-      transparent var(--largura-lateral));
+    display: grid; grid-template-columns: calc(var(--largura-lateral) + 12px) minmax(0, 1fr); min-height: 100vh;
+    align-items: start;
   }
   .principal { min-width: 0; }
   .linha-empresa { height: 3px; position: sticky; top: 0; z-index: 5; }

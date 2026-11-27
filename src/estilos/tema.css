@@ -41,8 +41,8 @@
   --lateral-forte: #141922;
   --lateral-borda: #e2e5ea;
 
-  --raio: 8px;
-  --raio-p: 6px;
+  --raio: 12px;
+  --raio-p: 8px;
   --sombra-1: 0 1px 2px rgba(16, 24, 40, 0.05);
   --sombra-2: 0 8px 24px rgba(16, 24, 40, 0.12), 0 2px 6px rgba(16, 24, 40, 0.06);
   --largura-lateral: 248px;

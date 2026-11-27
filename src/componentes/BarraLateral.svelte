@@ -100,9 +100,11 @@
 
 <style>
   .lateral {
-    position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 22px;
+    /* painel flutuante de cantos arredondados, solto das bordas da janela */
+    position: sticky; top: 12px; height: calc(100vh - 24px); margin: 12px 0 12px 12px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 22px;
     background: var(--lateral); color: var(--lateral-texto); padding: 18px 12px 14px;
-    border-right: 1px solid var(--lateral-borda);
+    border: 1px solid var(--lateral-borda); border-radius: 18px; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
   }
   .marca { display: flex; align-items: center; gap: 10px; padding: 2px 8px 0; }
   .logo {
@@ -119,7 +121,7 @@
   .empresas { display: flex; flex-direction: column; gap: 4px; }
   .empresa-item {
     display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; cursor: pointer;
-    background: transparent; color: var(--lateral-texto); border: 1px solid transparent; border-radius: var(--raio-p);
+    background: transparent; color: var(--lateral-texto); border: 1px solid transparent; border-radius: 12px;
   }
   .empresa-item:hover { background: var(--lateral-2); }
   .empresa-item.ativa { background: var(--superficie); border-color: var(--borda-forte); color: var(--lateral-forte);
@@ -131,15 +133,17 @@
   .empresa-item.ativa .cnpj { color: var(--texto-2); }
   .item {
     display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; cursor: pointer;
-    background: transparent; color: var(--lateral-texto); border: 0; border-radius: var(--raio-p);
+    background: transparent; color: var(--lateral-texto); border: 0; border-radius: 10px;
     font-size: 14px; font-weight: 500; text-align: left;
   }
   .item:hover { background: var(--lateral-2); color: var(--lateral-forte); }
   .item.atual { background: var(--acento-suave); color: var(--acento-texto); font-weight: 600; }
-  .rodape { margin-top: auto; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--lateral-borda); padding-top: 10px; }
+  .rodape { margin-top: auto; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--lateral-borda);
+    padding-top: 10px; }
+  .logo { border-radius: 9px; }
   .estado {
     display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; cursor: pointer; text-align: left;
-    background: transparent; border: 0; border-radius: var(--raio-p); color: var(--lateral-texto); font-size: 12px;
+    background: transparent; border: 0; border-radius: 10px; color: var(--lateral-texto); font-size: 12px;
   }
   .estado:hover { background: var(--lateral-2); }
   .sinal { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex: none; background: #1f9d63; }

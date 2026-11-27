@@ -8,7 +8,7 @@
 
 import { chave, cnpjValido, formatarCnpj, soAlfanum } from "../regras/validacao";
 import { type BancoClinica, type Empresa, type Importacao, type LancamentoExtrato, type Nota, type OrigemNota,
-  type Posicao, TIPOS_EXTRATO } from "./db";
+  type Posicao, type Recebimento, type SituacaoNota, TIPOS_EXTRATO } from "./db";
 import { calcularChavesDedup } from "./dedup";
 
 export const QUANTIDADE_EMPRESAS = 2;
@@ -62,6 +62,9 @@ export interface NovaNota {
   data: string; // AAAA-MM-DD
   formaPagamento?: string | null;
   valorCentavos: number;
+  recebimento?: Recebimento | null;
+  situacao?: SituacaoNota | null;
+  descricao?: string | null;
 }
 
 export interface OrigemNotaImportada {
@@ -322,6 +325,8 @@ export class Clinica {
       numeroNota: extras.numeroNota ?? null, arquivoOrigem: extras.arquivoOrigem ?? null,
       hashArquivo: extras.hashArquivo ?? null, confiancaOcr: extras.confiancaOcr ?? null,
       conferido: extras.conferido ?? false, criadoEm: t, atualizadoEm: t, importacaoId: extras.importacaoId ?? null,
+      recebimento: nota.recebimento ?? null, situacao: nota.situacao ?? null,
+      descricao: nota.descricao?.replace(/\s+/g, " ").trim() || null,
     };
   }
 
@@ -466,6 +471,9 @@ export class Clinica {
       nome: novo.nome, cpf: novo.cpf, data: novo.data, competencia: novo.competencia,
       formaPagamento: novo.formaPagamento, valorCentavos: novo.valorCentavos,
       numeroNota: nota.numeroNota === undefined ? atual.numeroNota : nota.numeroNota, conferido: true,
+      recebimento: nota.recebimento === undefined ? atual.recebimento ?? null : novo.recebimento,
+      situacao: nota.situacao === undefined ? atual.situacao ?? null : novo.situacao,
+      descricao: nota.descricao === undefined ? atual.descricao ?? null : novo.descricao,
       atualizadoEm: agora(),
     });
     this.avisarGravacao([atual.empresaId]);

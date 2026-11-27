@@ -26,7 +26,8 @@ const extrato: LancamentoExtrato[] = [
 const notas: Nota[] = [
   { id: 1, empresaId: 1, competencia: "2026-11", nome: "Joana Teste da Silva", cpf: "529.982.247-25", data: "2026-11-12",
     formaPagamento: "Pix", valorCentavos: 123450, origem: "print", numeroNota: "457", arquivoOrigem: null,
-    hashArquivo: null, confiancaOcr: 95, conferido: true, criadoEm: "", atualizadoEm: "", importacaoId: null },
+    hashArquivo: null, confiancaOcr: 95, conferido: true, criadoEm: "", atualizadoEm: "", importacaoId: null,
+    recebimento: "recebido", situacao: "autorizada", descricao: "Limpeza" },
 ];
 
 async function abrir(buffer: ArrayBuffer) {
@@ -49,7 +50,9 @@ describe("planilha .xlsx", () => {
     expect((e.getCell("A2").value as Date).toISOString().slice(0, 10)).toBe("2026-11-03");
     const n = wb.getWorksheet(ABA_NOTAS)!;
     expect(n.getRow(1).values).toEqual([undefined, "Data", "Mês", "Nome", "CPF", "Forma de pagamento", "Valor total",
-      "Origem", "Nº da nota", "Conferida"]);
+      "Recebimento", "Situação", "Descrição", "Origem", "Nº da nota", "Conferida"]);
+    expect(n.getRow(2).values).toEqual([undefined, new Date(Date.UTC(2026, 10, 12)), new Date(Date.UTC(2026, 10, 1)),
+      "Joana Teste da Silva", "529.982.247-25", "Pix", 1234.5, "Recebido", "Autorizada", "Limpeza", "Print", "457", "Sim"]);
     expect(n.getCell("F2").value).toBe(1234.5);
     expect(n.getCell("D2").value).toBe("529.982.247-25");
   });
@@ -89,6 +92,6 @@ describe.skipIf(!SOFFICE)("abre no LibreOffice Calc", () => {
     expect(ext[0]).toBe("Data,Mês,Descrição,Valor,Entrada ou saída,Banco,Conta,Arquivo de origem");
     expect(ext[1]).toMatch(/^03\/11\/2026,11\/2026,PIX RECEBIDO ANA TESTE,"?R\$ ?350[.,]00"?,Entrada,341,12345-6,extrato\.ofx$/);
     expect(ext[2]).toMatch(/^05\/11\/2026,.*PAG BOLETO ENERGIA,"?-R\$ ?189[.,]90"?,Saída/);
-    expect(not[1]).toMatch(/^12\/11\/2026,11\/2026,Joana Teste da Silva,529\.982\.247-25,Pix,"?R\$ ?1[.,]234[.,]50"?,Print,457,Sim$/);
+    expect(not[1]).toMatch(/^12\/11\/2026,11\/2026,Joana Teste da Silva,529\.982\.247-25,Pix,"?R\$ ?1[.,]234[.,]50"?,Recebido,Autorizada,Limpeza,Print,457,Sim$/);
   }, 150_000);
 });

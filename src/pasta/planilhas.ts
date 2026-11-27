@@ -9,7 +9,7 @@
  * O ExcelJS é grande, então é carregado só quando a primeira planilha é gerada.
  */
 
-import type { Empresa, LancamentoExtrato, Nota } from "../dados/db";
+import { type Empresa, type LancamentoExtrato, NOMES_RECEBIMENTO, NOMES_SITUACAO, type Nota } from "../dados/db";
 import { formatarCnpj } from "../regras/validacao";
 
 export const ABA_EXTRATO = "Extrato";
@@ -63,13 +63,15 @@ export function abasDaEmpresa(extrato: LancamentoExtrato[], notas: Nota[]): AbaP
         { titulo: "Data", largura: 12, tipo: "data" }, { titulo: "Mês", largura: 10, tipo: "mes" },
         { titulo: "Nome", largura: 34, tipo: "texto" }, { titulo: "CPF", largura: 16, tipo: "texto" },
         { titulo: "Forma de pagamento", largura: 20, tipo: "texto" }, { titulo: "Valor total", largura: 16, tipo: "dinheiro" },
-        { titulo: "Origem", largura: 14, tipo: "texto" }, { titulo: "Nº da nota", largura: 12, tipo: "texto" },
+        { titulo: "Recebimento", largura: 13, tipo: "texto" }, { titulo: "Situação", largura: 13, tipo: "texto" },
+        { titulo: "Descrição", largura: 30, tipo: "texto" }, { titulo: "Origem", largura: 14, tipo: "texto" }, { titulo: "Nº da nota", largura: 12, tipo: "texto" },
         { titulo: "Conferida", largura: 11, tipo: "texto" },
       ],
       linhas: [...notas]
         .sort((a, b) => a.data.localeCompare(b.data) || (a.id ?? 0) - (b.id ?? 0))
         .map((n) => [n.data, n.competencia, n.nome ?? "", n.cpf ?? "", n.formaPagamento ?? "", n.valorCentavos,
-          NOMES_ORIGEM[n.origem], n.numeroNota ?? "", n.conferido ? "Sim" : "Não"]),
+          n.recebimento ? NOMES_RECEBIMENTO[n.recebimento] : "", n.situacao ? NOMES_SITUACAO[n.situacao] : "",
+          n.descricao ?? "", NOMES_ORIGEM[n.origem], n.numeroNota ?? "", n.conferido ? "Sim" : "Não"]),
     },
   ];
 }

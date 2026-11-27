@@ -53,6 +53,15 @@ export interface LancamentoExtrato {
 
 export type OrigemNota = "print" | "pdf" | "xml" | "manual";
 
+/** Se o valor da nota já entrou (a lista de notas do sistema da clínica mostra "A receber" ou "Recebido"). */
+export type Recebimento = "a-receber" | "recebido";
+export const NOMES_RECEBIMENTO: Record<Recebimento, string> = { "a-receber": "A receber", recebido: "Recebido" };
+
+/** Situação da nota fiscal (autorizada pela prefeitura, ainda processando, ou cancelada). */
+export type SituacaoNota = "autorizada" | "processando" | "cancelada";
+export const NOMES_SITUACAO: Record<SituacaoNota, string> = { autorizada: "Autorizada", processando: "Processando",
+  cancelada: "Cancelada" };
+
 export interface Nota {
   id?: number;
   empresaId: number;
@@ -71,6 +80,10 @@ export interface Nota {
   criadoEm: string;
   atualizadoEm: string;
   importacaoId: number | null;
+  /** Desde a versão 0.7 (notas antigas não têm): recebimento, situação e descrição do serviço. */
+  recebimento?: Recebimento | null;
+  situacao?: SituacaoNota | null;
+  descricao?: string | null;
 }
 
 export type TipoImportacao = "ofx" | "xlsx" | "print" | "pdf" | "xml";

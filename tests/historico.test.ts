@@ -69,6 +69,20 @@ describe("histórico por mês", () => {
     await expect(c.atualizarNota(n1.notaId, { data: "31/10/2026", valorCentavos: 1 })).rejects.toThrow();
   });
 
+  it("recebimento, situação e descrição: gravados, mantidos ao corrigir sem eles e trocados quando informados", async () => {
+    const { c, e1 } = await comDados();
+    const { notaId } = await c.gravarNotaImportada(e1.id!, { nome: "Carla Teste", data: "2026-11-20", valorCentavos: 623000,
+      formaPagamento: "Cartão de crédito", recebimento: "a-receber", situacao: "processando",
+      descricao: "  Tratamento   odontológico " }, { tipo: "print" });
+    expect(await c.db.notas.get(notaId)).toMatchObject({ recebimento: "a-receber", situacao: "processando",
+      descricao: "Tratamento odontológico" });
+    await c.atualizarNota(notaId, { nome: "Carla Teste", data: "2026-11-20", valorCentavos: 623000 });
+    expect(await c.db.notas.get(notaId)).toMatchObject({ recebimento: "a-receber", situacao: "processando" });
+    await c.atualizarNota(notaId, { data: "2026-11-20", valorCentavos: 623000, recebimento: "recebido",
+      situacao: "autorizada" });
+    expect(await c.db.notas.get(notaId)).toMatchObject({ recebimento: "recebido", situacao: "autorizada" });
+  });
+
   it("excluir nota: a importação dela fica desfeita", async () => {
     const { c, e1, n1 } = await comDados();
     await c.excluirNota(n1.notaId);

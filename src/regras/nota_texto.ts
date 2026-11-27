@@ -33,7 +33,8 @@ export function formaDaLista(texto: unknown): FormaPagamento | null {
 }
 
 // --------------------------------------------------------------------------- resultado
-export type CampoNota = "nome" | "cpf" | "data" | "valor" | "formaPagamento" | "numero";
+export type CampoNota = "nome" | "cpf" | "data" | "valor" | "formaPagamento" | "numero" | "recebimento" | "situacao"
+  | "descricao";
 
 export interface NotaExtraida {
   nome: string | null;

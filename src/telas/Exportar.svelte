@@ -3,6 +3,9 @@
 <script lang="ts">
   import { avisar } from "../avisos.svelte";
   import SeletorEmpresas from "../componentes/SeletorEmpresas.svelte";
+  import Cabecalho from "../componentes/Cabecalho.svelte";
+  import Download from "@lucide/svelte/icons/download";
+  import FileSpreadsheet from "@lucide/svelte/icons/file-spreadsheet";
   import type { ResumoMes } from "../dados/clinica";
   import type { Empresa } from "../dados/db";
   import { app, clinica, irPara, trocarEmpresa } from "../estado.svelte";
@@ -42,7 +45,6 @@
     });
   });
 
-  $effect(() => { titulo?.focus(); });
 
   async function escolherEmpresa(e: Empresa) {
     if (e.id === app.ativa?.id) return;
@@ -72,79 +74,93 @@
 </script>
 
 <div class="conteudo">
-  <h1 bind:this={titulo} tabindex="-1">Exportar planilha</h1>
-  <p style="font-size: 1.1rem">Gera uma cópia da planilha, com as abas <strong>Extrato</strong> e <strong>Notas</strong>,
-    para guardar ou mandar para o contador. A planilha da pasta de trabalho continua sendo atualizada sozinha.</p>
+  <Cabecalho titulo="Exportar planilha" bind:elemento={titulo}
+    subtitulo="Uma cópia da planilha (abas Extrato e Notas) para guardar ou mandar ao contador." />
 
-  <section class="coluna" aria-labelledby="titulo-empresa">
-    <h2 id="titulo-empresa">1. Empresa</h2>
-    <SeletorEmpresas empresas={app.empresas} ativa={app.ativa} aoTrocar={escolherEmpresa} />
-  </section>
-
-  <fieldset class="escolhas">
-    <legend><span class="numero">2.</span> Formato</legend>
-    <label class="opcao-grande" class:escolhida={formato === "xlsx"}>
-      <input type="radio" name="formato" value="xlsx" bind:group={formato} />
-      <span><strong>Excel (.xlsx)</strong><br /><span class="suave">Abre no Excel e no LibreOffice.</span></span>
-    </label>
-    <label class="opcao-grande" class:escolhida={formato === "ods"}>
-      <input type="radio" name="formato" value="ods" bind:group={formato} />
-      <span><strong>LibreOffice (.ods)</strong><br /><span class="suave">Formato aberto, o padrão do LibreOffice Calc.</span></span>
-    </label>
-  </fieldset>
-
-  <fieldset class="escolhas">
-    <legend><span class="numero">3.</span> Período</legend>
-    <label class="opcao-grande" class:escolhida={periodo === "todos"}>
-      <input type="radio" name="periodo" value="todos" bind:group={periodo} />
-      <span><strong>Todos os meses</strong></span>
-    </label>
-    <label class="opcao-grande" class:escolhida={periodo === "mes"}>
-      <input type="radio" name="periodo" value="mes" bind:group={periodo} disabled={!meses.length} />
-      <span><strong>Um mês só</strong>{#if !meses.length}<br /><span class="suave">Ainda não há dados.</span>{/if}</span>
-    </label>
-    {#if periodo === "mes" && meses.length}
-      <div class="campo" style="grid-column: 1 / -1; max-width: 420px">
-        <label for="mes-exportar">Qual mês?</label>
-        <select id="mes-exportar" bind:value={mes}>
-          {#each meses as m (m)}<option value={m}>{nomeDoMesTitulo(m)}</option>{/each}
-        </select>
+  <div class="grade">
+    <section class="cartao formulario">
+      <div class="secao">
+        <h2>Empresa</h2>
+        <SeletorEmpresas empresas={app.empresas} ativa={app.ativa} aoTrocar={escolherEmpresa} />
       </div>
-    {/if}
-  </fieldset>
 
-  <div class="cartao coluna" style="gap: 8px">
-    <p style="margin: 0; font-size: 1.1rem">A planilha vai ter <strong>{contagem.lancamentos}
-      {contagem.lancamentos === 1 ? "lançamento" : "lançamentos"}</strong> do extrato e <strong>{contagem.notas}
-      {contagem.notas === 1 ? "nota" : "notas"}</strong>.</p>
-    <p class="suave" style="margin: 0">Nome do arquivo: {nome}</p>
+      <fieldset class="secao">
+        <legend>Formato</legend>
+        <div class="opcoes-lado">
+          <label class="opcao-grande" class:escolhida={formato === "xlsx"}>
+            <input type="radio" name="formato" value="xlsx" bind:group={formato} />
+            <span><strong>Excel (.xlsx)</strong><span class="fraco">Abre no Excel e no LibreOffice</span></span>
+          </label>
+          <label class="opcao-grande" class:escolhida={formato === "ods"}>
+            <input type="radio" name="formato" value="ods" bind:group={formato} />
+            <span><strong>LibreOffice (.ods)</strong><span class="fraco">Formato aberto do LibreOffice Calc</span></span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="secao">
+        <legend>Período</legend>
+        <div class="opcoes-lado">
+          <label class="opcao-grande" class:escolhida={periodo === "todos"}>
+            <input type="radio" name="periodo" value="todos" bind:group={periodo} />
+            <span><strong>Todos os meses</strong></span>
+          </label>
+          <label class="opcao-grande" class:escolhida={periodo === "mes"}>
+            <input type="radio" name="periodo" value="mes" bind:group={periodo} disabled={!meses.length} />
+            <span><strong>Um mês só</strong>{#if !meses.length}<span class="fraco">Ainda não há dados</span>{/if}</span>
+          </label>
+        </div>
+        {#if periodo === "mes" && meses.length}
+          <div class="campo" style="max-width: 320px; margin-top: 12px">
+            <label for="mes-exportar">Qual mês?</label>
+            <select id="mes-exportar" bind:value={mes}>
+              {#each meses as m (m)}<option value={m}>{nomeDoMesTitulo(m)}</option>{/each}
+            </select>
+          </div>
+        {/if}
+      </fieldset>
+    </section>
+
+    <aside class="cartao resumo">
+      <span class="icone-arquivo" aria-hidden="true"><FileSpreadsheet size={22} strokeWidth={1.75} /></span>
+      <p class="nome-arquivo">{nome}</p>
+      <p class="suave" style="margin: 0">A planilha vai ter <strong>{contagem.lancamentos}
+        {contagem.lancamentos === 1 ? "lançamento" : "lançamentos"}</strong> do extrato e <strong>{contagem.notas}
+        {contagem.notas === 1 ? "nota" : "notas"}</strong>.</p>
+      <button type="button" class="botao" onclick={salvar} disabled={salvando}>
+        <Download size={16} strokeWidth={2} aria-hidden="true" /> {salvando ? "Gerando a planilha…" : "Salvar a planilha"}</button>
+      <p class="fraco" style="margin: 0; font-size: 12px">O Windows pergunta onde guardar o arquivo. A planilha da pasta
+        de trabalho continua sendo atualizada sozinha.</p>
+      {#if erro}<p class="aviso erro" role="alert">{erro}</p>{/if}
+      {#if resultado}<p class="aviso ok" role="status">✓ {resultado}</p>{/if}
+    </aside>
   </div>
-
-  {#if erro}<p class="aviso erro" role="alert">{erro}</p>{/if}
-  {#if resultado}<p class="aviso ok" role="status" style="font-size: 1.15rem; font-weight: 700">✓ {resultado}</p>{/if}
-
-  <div style="display: flex; gap: 16px; flex-wrap: wrap">
-    <button type="button" class="botao grande" onclick={salvar} disabled={salvando}>
-      <span class="icone" aria-hidden="true">⬇</span> {salvando ? "Gerando a planilha…" : "Salvar a planilha"}</button>
-    <button type="button" class="botao grande secundario" onclick={() => irPara("inicio")}>Voltar ao início</button>
-  </div>
-  <p class="suave">Ao clicar em “Salvar a planilha”, o Windows pergunta onde guardar o arquivo.</p>
 </div>
 
 <style>
-  .escolhas {
-    border: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
-  }
-  @media (max-width: 760px) { .escolhas { grid-template-columns: 1fr; } }
-  .escolhas legend { font-size: 1.4rem; font-weight: 700; margin-bottom: 12px; padding: 0; }
+  .grade { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 1000px) { .grade { grid-template-columns: minmax(0, 1fr); } }
+  .formulario { display: flex; flex-direction: column; gap: 0; padding: 0; }
+  .secao { border: 0; margin: 0; padding: 20px; border-top: 1px solid var(--borda); display: flex; flex-direction: column; gap: 10px; }
+  .secao:first-child { border-top: 0; }
+  .secao h2, .secao legend { font-size: 14px; font-weight: 600; margin: 0; padding: 0; float: left; width: 100%; }
+  .secao legend + * { clear: both; }
+  .opcoes-lado { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .opcao-grande {
-    display: flex; gap: 14px; align-items: center; padding: 14px 18px; min-height: 72px; cursor: pointer;
-    border: 2px solid var(--borda); border-radius: 12px; background: #fff; font-size: 1.1rem;
+    display: flex; gap: 10px; align-items: center; padding: 12px 14px; cursor: pointer;
+    border: 1px solid var(--borda-forte); border-radius: var(--raio); background: var(--superficie);
   }
-  .opcao-grande input { width: 26px; height: 26px; flex: none; }
-  .opcao-grande.escolhida { border: 4px solid var(--azul); padding: 12px 16px; background: #e6eef8; }
-  select {
-    font: inherit; font-size: 1.15rem; min-height: 60px; padding: 10px 14px; color: var(--texto);
-    border: 2px solid var(--borda); border-radius: 10px; background: #fff;
+  .opcao-grande:hover { border-color: #b3bac5; }
+  .opcao-grande > span { display: flex; flex-direction: column; }
+  .opcao-grande .fraco { font-size: 12px; }
+  .opcao-grande input { width: 16px; height: 16px; flex: none; margin: 0; accent-color: var(--acento); }
+  .opcao-grande.escolhida { border-color: var(--acento); background: var(--acento-suave); box-shadow: 0 0 0 1px var(--acento); }
+  .resumo { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; position: sticky; top: 16px; }
+  .icone-arquivo {
+    width: 44px; height: 44px; border-radius: var(--raio-p); display: grid; place-items: center;
+    background: var(--sucesso-suave); color: var(--sucesso);
   }
+  .nome-arquivo { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .resumo .botao { width: 100%; height: 40px; }
+  .resumo .aviso { width: 100%; }
 </style>

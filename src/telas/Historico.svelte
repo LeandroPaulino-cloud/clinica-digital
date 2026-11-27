@@ -5,6 +5,12 @@
   import { tick } from "svelte";
   import { avisar } from "../avisos.svelte";
   import AvisoPasta from "../componentes/AvisoPasta.svelte";
+  import Cabecalho from "../componentes/Cabecalho.svelte";
+  import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+  import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import Pencil from "@lucide/svelte/icons/pencil";
+  import Trash from "@lucide/svelte/icons/trash";
+  import Undo2 from "@lucide/svelte/icons/undo-2";
   import CampoConferir from "../componentes/CampoConferir.svelte";
   import Confirmar from "../componentes/Confirmar.svelte";
   import EscolherForma from "../componentes/EscolherForma.svelte";
@@ -27,6 +33,7 @@
   let notas = $state.raw<Nota[]>([]);
   let importacoes = $state.raw<(Importacao & { lancamentosAgora: number; notasAgora: number })[]>([]);
   let titulo: HTMLHeadingElement | undefined = $state();
+  let aba = $state<"notas" | "extrato" | "importacoes">("notas");
 
   // corrigir / excluir / desfazer
   let dialogoEditar: HTMLDialogElement | undefined = $state();
@@ -147,46 +154,50 @@
 
 <div class="conteudo">
   {#if !mes}
-    <h1 bind:this={titulo} tabindex="-1">Histórico por mês</h1>
-    <p>Empresa <strong>{app.ativa?.nome}</strong>. Escolha um mês para ver as notas e o extrato, corrigir uma nota ou
-      desfazer uma importação.</p>
-    {#if !meses.length}
-      <p class="cartao">Ainda não há dados desta empresa. Importe um extrato ou uma nota na tela inicial.</p>
-    {:else}
-      <table>
-        <caption class="visualmente-escondido">Meses com dados da empresa {app.ativa?.nome}</caption>
-        <thead><tr><th scope="col">Mês</th><th scope="col" class="num">Entradas</th><th scope="col" class="num">Saídas</th>
-          <th scope="col" class="num">Saldo</th><th scope="col" class="num">Notas</th>
-          <th scope="col"><span class="visualmente-escondido">Abrir</span></th></tr></thead>
-        <tbody>
-          {#each meses as m (m)}
-            {@const r = resumos.get(m)!}
-            <tr>
-              <th scope="row">{nomeDoMesTitulo(m)}</th>
-              <td class="num">{formatarDinheiro(r.entradasCentavos)}</td>
-              <td class="num" class:saida={r.saidasCentavos < 0}>{formatarDinheiro(r.saidasCentavos)}</td>
-              <td class="num" class:saida={r.saldoCentavos < 0}>{formatarDinheiro(r.saldoCentavos)}</td>
-              <td class="num">{r.notas} · {formatarDinheiro(r.totalNotasCentavos)}</td>
-              <td><button type="button" class="botao secundario" aria-label={`Ver ${nomeDoMes(m)}`}
-                onclick={() => abrirMes(m)}>Ver o mês</button></td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    {/if}
+    <Cabecalho titulo="Histórico" subtitulo="Escolha um mês para ver as notas e o extrato, corrigir uma nota ou desfazer uma importação."
+      bind:elemento={titulo} />
     <AvisoPasta />
+    {#if !meses.length}
+      <div class="cartao vazio"><p><strong>Nenhum dado ainda</strong></p>
+        <p class="suave">Importe um extrato ou uma nota para começar o histórico.</p></div>
+    {:else}
+      <div class="cartao sem-padding">
+        <table class="tabela">
+          <caption class="visualmente-escondido">Meses com dados da empresa {app.ativa?.nome}</caption>
+          <thead><tr><th scope="col">Mês</th><th scope="col" class="num">Entradas</th><th scope="col" class="num">Saídas</th>
+            <th scope="col" class="num">Saldo</th><th scope="col" class="num">Notas</th>
+            <th scope="col"><span class="visualmente-escondido">Abrir</span></th></tr></thead>
+          <tbody>
+            {#each meses as m (m)}
+              {@const r = resumos.get(m)!}
+              <tr class="clicavel" onclick={() => abrirMes(m)}>
+                <th scope="row">{nomeDoMesTitulo(m)}</th>
+                <td class="num">{formatarDinheiro(r.entradasCentavos)}</td>
+                <td class="num" class:valor-negativo={r.saidasCentavos < 0}>{formatarDinheiro(r.saidasCentavos)}</td>
+                <td class="num" class:valor-negativo={r.saldoCentavos < 0}>{formatarDinheiro(r.saldoCentavos)}</td>
+                <td class="num">{r.notas} · {formatarDinheiro(r.totalNotasCentavos)}</td>
+                <td class="num"><button type="button" class="botao fantasma pequeno" aria-label={`Ver ${nomeDoMes(m)}`}
+                  onclick={(e) => { e.stopPropagation(); abrirMes(m); }}>Ver o mês <ChevronRight size={14} aria-hidden="true" /></button></td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
 
   {:else}
-    <div class="navegacao">
-      <button type="button" class="botao secundario" onclick={() => abrirMes(null)}>
-        <span class="icone" aria-hidden="true">←</span> Todos os meses</button>
-      <span class="espaco"></span>
-      {#if maisVelho}<button type="button" class="botao secundario" onclick={() => abrirMes(maisVelho)}>
-        <span class="icone" aria-hidden="true">‹</span> {nomeDoMesTitulo(maisVelho)}</button>{/if}
-      {#if maisNovo}<button type="button" class="botao secundario" onclick={() => abrirMes(maisNovo)}>
-        {nomeDoMesTitulo(maisNovo)} <span class="icone" aria-hidden="true">›</span></button>{/if}
-    </div>
-    <h1 bind:this={titulo} tabindex="-1">{nomeDoMesTitulo(mes)}</h1>
+    <Cabecalho titulo={nomeDoMesTitulo(mes)} bind:elemento={titulo}>
+      {#snippet acoes()}
+        <button type="button" class="botao secundario" onclick={() => abrirMes(null)}>Todos os meses</button>
+        <div class="navegacao" role="group" aria-label="Outros meses">
+          {#if maisVelho}<button type="button" class="botao secundario" onclick={() => abrirMes(maisVelho)}>
+            <ChevronLeft size={16} aria-hidden="true" /> {nomeDoMesTitulo(maisVelho)}</button>{/if}
+          {#if maisNovo}<button type="button" class="botao secundario" onclick={() => abrirMes(maisNovo)}>
+            {nomeDoMesTitulo(maisNovo)} <ChevronRight size={16} aria-hidden="true" /></button>{/if}
+        </div>
+      {/snippet}
+    </Cabecalho>
+    <AvisoPasta />
     <div class="indicadores">
       <div class="indicador"><div class="rotulo">Entradas no extrato</div>
         <div class="valor">{formatarDinheiro(resumo?.entradasCentavos ?? 0)}</div></div>
@@ -195,82 +206,90 @@
       <div class="indicador"><div class="rotulo">Saldo do mês</div>
         <div class="valor">{formatarDinheiro(resumo?.saldoCentavos ?? 0)}</div></div>
       <div class="indicador"><div class="rotulo">Notas do mês</div>
-        <div class="valor">{resumo?.notas ?? 0} · {formatarDinheiro(resumo?.totalNotasCentavos ?? 0)}</div></div>
+        <div class="valor">{formatarDinheiro(resumo?.totalNotasCentavos ?? 0)}</div></div>
     </div>
 
-    <section class="coluna" aria-labelledby="titulo-notas">
-      <h2 id="titulo-notas">Notas do mês ({notas.length})</h2>
-      {#if notas.length}
-        <div class="tabela-rolavel">
-          <table>
-            <thead><tr><th scope="col">Data</th><th scope="col">Paciente</th><th scope="col">CPF</th>
-              <th scope="col">Forma de pagamento</th><th scope="col" class="num">Valor</th><th scope="col">Nº</th>
-              <th scope="col">Origem</th><th scope="col"><span class="visualmente-escondido">Ações</span></th></tr></thead>
-            <tbody>
-              {#each notas as n (n.id)}
-                <tr>
-                  <td>{formatarData(n.data)}</td><td>{n.nome ?? ""}</td><td class="sem-quebra">{n.cpf ?? ""}</td>
-                  <td>{n.formaPagamento ?? ""}</td><td class="num">{formatarDinheiro(n.valorCentavos)}</td>
-                  <td>{n.numeroNota ?? ""}</td><td>{ORIGENS[n.origem]}</td>
-                  <td class="acoes-linha">
-                    <button type="button" class="botao secundario pequeno" aria-label={`Corrigir a nota de ${n.nome ?? "paciente sem nome"}`}
-                      onclick={() => corrigir(n)}>Corrigir</button>
-                    <button type="button" class="botao secundario pequeno" aria-label={`Excluir a nota de ${n.nome ?? "paciente sem nome"}`}
-                      onclick={() => { paraExcluir = n; confirmarExcluir?.abrir(); }}>Excluir</button>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-      {:else}
-        <p class="suave">Nenhuma nota neste mês.</p>
-      {/if}
-    </section>
+    <section class="cartao sem-padding">
+      <div class="abas" role="tablist" aria-label="Dados do mês">
+        <button type="button" role="tab" aria-selected={aba === "notas"} onclick={() => (aba = "notas")}>
+          Notas <span class="contagem">{notas.length}</span></button>
+        <button type="button" role="tab" aria-selected={aba === "extrato"} onclick={() => (aba = "extrato")}>
+          Extrato <span class="contagem">{lancamentos.length}</span></button>
+        <button type="button" role="tab" aria-selected={aba === "importacoes"} onclick={() => (aba = "importacoes")}>
+          Importações <span class="contagem">{importacoes.length}</span></button>
+      </div>
 
-    <section class="coluna" aria-labelledby="titulo-extrato">
-      <h2 id="titulo-extrato">Extrato do mês ({plural(lancamentos.length, "lançamento", "lançamentos")})</h2>
-      {#if lancamentos.length}
-        <div class="tabela-rolavel">
-          <table>
-            <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Conta</th>
-              <th scope="col" class="num">Valor</th></tr></thead>
-            <tbody>
-              {#each lancamentos as l (l.id)}
-                <tr><td>{formatarData(l.data)}</td><td>{l.descricao ?? ""}</td><td class="sem-quebra">{l.conta ?? ""}</td>
-                  <td class="num" class:saida={l.valorCentavos < 0}>{formatarDinheiro(l.valorCentavos)}</td></tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
+      {#if aba === "notas"}
+        <h2 class="visualmente-escondido">Notas do mês ({notas.length})</h2>
+        {#if notas.length}
+          <div class="tabela-rolavel">
+            <table class="tabela">
+              <thead><tr><th scope="col">Data</th><th scope="col">Paciente</th><th scope="col">CPF</th>
+                <th scope="col">Forma</th><th scope="col" class="num">Valor</th><th scope="col">Nº</th>
+                <th scope="col">Origem</th><th scope="col"><span class="visualmente-escondido">Ações</span></th></tr></thead>
+              <tbody>
+                {#each notas as n (n.id)}
+                  <tr>
+                    <td class="tabular">{formatarData(n.data)}</td><td>{n.nome ?? "—"}</td><td class="sem-quebra tabular">{n.cpf ?? "—"}</td>
+                    <td>{n.formaPagamento ?? "—"}</td><td class="num">{formatarDinheiro(n.valorCentavos)}</td>
+                    <td class="tabular">{n.numeroNota ?? ""}</td><td><span class="etiqueta">{ORIGENS[n.origem]}</span></td>
+                    <td class="acoes-linha">
+                      <button type="button" class="botao fantasma so-icone pequeno" title="Corrigir"
+                        aria-label={`Corrigir a nota de ${n.nome ?? "paciente sem nome"}`} onclick={() => corrigir(n)}>
+                        <Pencil size={15} /></button>
+                      <button type="button" class="botao fantasma so-icone pequeno" title="Excluir"
+                        aria-label={`Excluir a nota de ${n.nome ?? "paciente sem nome"}`}
+                        onclick={() => { paraExcluir = n; confirmarExcluir?.abrir(); }}><Trash size={15} /></button>
+                    </td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p class="suave vazio-aba">Nenhuma nota neste mês.</p>
+        {/if}
+      {:else if aba === "extrato"}
+        <h2 class="visualmente-escondido">Extrato do mês ({plural(lancamentos.length, "lançamento", "lançamentos")})</h2>
+        {#if lancamentos.length}
+          <div class="tabela-rolavel">
+            <table class="tabela">
+              <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Conta</th>
+                <th scope="col" class="num">Valor</th></tr></thead>
+              <tbody>
+                {#each lancamentos as l (l.id)}
+                  <tr><td class="tabular">{formatarData(l.data)}</td><td>{l.descricao ?? ""}</td>
+                    <td class="sem-quebra tabular">{l.conta ?? ""}</td>
+                    <td class="num" class:valor-negativo={l.valorCentavos < 0}>{formatarDinheiro(l.valorCentavos)}</td></tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {:else}
+          <p class="suave vazio-aba">Nenhum lançamento do extrato neste mês.</p>
+        {/if}
       {:else}
-        <p class="suave">Nenhum lançamento do extrato neste mês.</p>
+        <h2 class="visualmente-escondido">Importações que trouxeram dados deste mês</h2>
+        {#if importacoes.length}
+          <p class="fraco nota-aba">Desfazer uma importação remove tudo o que veio daquele arquivo, de todos os meses. Use
+            se importou o arquivo errado ou na empresa errada.</p>
+          <ul class="importacoes">
+            {#each importacoes as i (i.id)}
+              <li>
+                <span class="textos"><strong>{i.arquivo ?? TIPOS[i.tipo]}</strong>
+                  <span class="fraco">{TIPOS[i.tipo]} · importado em {quando(i.criadoEm)} · {tamanho(i)}</span></span>
+                <button type="button" class="botao secundario pequeno"
+                  aria-label={`Desfazer a importação de ${i.arquivo ?? TIPOS[i.tipo]}`}
+                  onclick={() => { paraDesfazer = i; confirmarDesfazer?.abrir(); }}><Undo2 size={14} aria-hidden="true" /> Desfazer</button>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <p class="suave vazio-aba">Os dados deste mês vieram de antes do registro de importações.</p>
+        {/if}
       {/if}
     </section>
-
-    <section class="coluna" aria-labelledby="titulo-importacoes">
-      <h2 id="titulo-importacoes">Importações que trouxeram dados deste mês</h2>
-      {#if importacoes.length}
-        <p class="suave" style="margin: 0">Desfazer uma importação remove tudo o que veio daquele arquivo, de todos os
-          meses. Use se importou o arquivo errado ou na empresa errada.</p>
-        <ul class="importacoes">
-          {#each importacoes as i (i.id)}
-            <li>
-              <span><strong>{TIPOS[i.tipo]}</strong>{i.arquivo ? ` · ${i.arquivo}` : ""} · importado em {quando(i.criadoEm)}
-                · {tamanho(i)}</span>
-              <button type="button" class="botao secundario pequeno" aria-label={`Desfazer a importação de ${i.arquivo ?? TIPOS[i.tipo]}`}
-                onclick={() => { paraDesfazer = i; confirmarDesfazer?.abrir(); }}>Desfazer</button>
-            </li>
-          {/each}
-        </ul>
-      {:else}
-        <p class="suave">Os dados deste mês vieram de antes do registro de importações.</p>
-      {/if}
-    </section>
-    <AvisoPasta />
   {/if}
-
-  <div><button type="button" class="botao grande secundario" onclick={() => irPara("inicio")}>Voltar ao início</button></div>
 </div>
 
 <dialog bind:this={dialogoEditar} aria-labelledby="titulo-editar" class="editar">
@@ -306,23 +325,42 @@
 </Confirmar>
 
 <style>
-  .navegacao { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-  .navegacao .espaco { flex: 1; }
-  table { width: 100%; border-collapse: collapse; font-size: 1rem; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda-clara); vertical-align: middle; }
-  thead th { background: var(--fundo-suave); }
-  tbody th { font-weight: 700; }
-  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .sem-quebra { white-space: nowrap; }
-  .saida { color: var(--erro); }
-  .tabela-rolavel { overflow-x: auto; }
-  .acoes-linha { white-space: nowrap; }
-  .acoes-linha .botao + .botao { margin-left: 8px; }
-  :global(.botao.pequeno) { min-height: 44px; padding: 6px 16px; font-size: 1rem; }
-  .importacoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  .importacoes li {
-    display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
-    padding: 10px 14px; border: 2px solid var(--borda-clara); border-radius: 10px;
+  .sem-padding { padding: 0; overflow: hidden; }
+  .vazio { text-align: center; padding: 40px; }
+  .vazio p { margin: 0 0 4px; }
+  .clicavel { cursor: pointer; }
+  tbody th { font-weight: 600; }
+  .navegacao { display: flex; gap: 8px; }
+  .abas { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--borda); }
+  .abas button {
+    display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border: 0; background: none;
+    cursor: pointer; font-size: 14px; font-weight: 500; color: var(--texto-2); border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
   }
-  .editar { max-height: 92vh; overflow: auto; }
+  .abas button:hover { color: var(--texto); }
+  .abas button[aria-selected="true"] { color: var(--acento-texto); border-bottom-color: var(--acento); font-weight: 600; }
+  .contagem {
+    min-width: 20px; padding: 0 6px; border-radius: 999px; background: #eef0f3; color: var(--texto-2); font-size: 12px;
+    font-weight: 600; text-align: center;
+  }
+  .abas button[aria-selected="true"] .contagem { background: var(--acento-suave); color: var(--acento-texto); }
+  .tabela-rolavel { overflow-x: auto; }
+  .tabela th:first-child, .tabela td:first-child { padding-left: 20px; }
+  .tabela th:last-child, .tabela td:last-child { padding-right: 20px; }
+  .sem-quebra { white-space: nowrap; }
+  .acoes-linha { white-space: nowrap; text-align: right; }
+  .etiqueta {
+    display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: #eef0f3; color: var(--texto-2);
+  }
+  .vazio-aba { padding: 24px 20px; margin: 0; }
+  .nota-aba { margin: 0; padding: 14px 20px 4px; font-size: 13px; }
+  .importacoes { list-style: none; margin: 0; padding: 8px 0; }
+  .importacoes li {
+    display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 20px;
+    border-top: 1px solid var(--borda);
+  }
+  .importacoes li:first-child { border-top: 0; }
+  .importacoes .textos { display: flex; flex-direction: column; font-size: 13px; }
+  .editar { max-height: 92vh; overflow: auto; max-width: 620px; }
 </style>

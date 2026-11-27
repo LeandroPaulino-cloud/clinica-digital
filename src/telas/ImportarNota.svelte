@@ -8,6 +8,7 @@
   import AvisoPasta from "../componentes/AvisoPasta.svelte";
   import CampoConferir from "../componentes/CampoConferir.svelte";
   import Confirmar from "../componentes/Confirmar.svelte";
+  import EscolherForma from "../componentes/EscolherForma.svelte";
   import { CORES_EMPRESA, cnpjFormatado, type NotaParecida } from "../dados/clinica";
   import type { Empresa } from "../dados/db";
   import { app, clinica, irPara, trocarEmpresa } from "../estado.svelte";
@@ -16,7 +17,7 @@
   import { PdfInvalido } from "../leitura/pdf";
   import { ImagemInvalida } from "../ocr/imagem";
   import { XmlNaoENfse } from "../regras/nfse_xml";
-  import { type CampoNota, FORMAS_PAGAMENTO } from "../regras/nota_texto";
+  import type { CampoNota } from "../regras/nota_texto";
   import { cnpjValido, cpfValido, formatarCnpj, formatarCpf, formatarData, formatarDinheiro, formatarValor,
     parseData, parseValor } from "../regras/validacao";
 
@@ -451,26 +452,8 @@
           erro={mostrarErro("valor")} dica="Por exemplo: 350,00." teclado="decimal"
           aoEditar={() => editou("valor")} aoSair={() => saiu("valor")} />
 
-        <fieldset class="formas" class:confira={!!confira.formaPagamento}
-          aria-describedby={`${confira.formaPagamento ? "forma-confira" : "forma-dica"}${mostrarErro("formaPagamento")
-            ? " forma-erro" : ""}`}>
-          <legend>Forma de pagamento{#if confira.formaPagamento} <span class="selo-confira">Confira</span>{/if}</legend>
-          {#if confira.formaPagamento}
-            <span class="motivo" id="forma-confira">{confira.formaPagamento}</span>
-          {:else}
-            <span class="suave" id="forma-dica">A nota quase nunca diz a forma de pagamento: escolha uma.</span>
-          {/if}
-          <div class="grade-formas">
-            {#each FORMAS_PAGAMENTO as f, i (f)}
-              <label class="forma" class:escolhida={form.forma === f}>
-                <input type="radio" name="forma" id={`forma-${i}`} value={f} bind:group={form.forma}
-                  onchange={() => editou("formaPagamento")} />
-                {f}
-              </label>
-            {/each}
-          </div>
-          {#if mostrarErro("formaPagamento")}<span class="erro" id="forma-erro">{mostrarErro("formaPagamento")}</span>{/if}
-        </fieldset>
+        <EscolherForma bind:valor={form.forma} confira={confira.formaPagamento} erro={mostrarErro("formaPagamento")}
+          aoEditar={() => editou("formaPagamento")} />
 
         <CampoConferir id="campo-numero" rotulo="Número da nota (se tiver)" bind:valor={form.numero}
           confira={confira.numero} teclado="numeric" aoEditar={() => editou("numero")} aoSair={() => saiu("numero")} />
@@ -584,16 +567,6 @@
   .lado-a-lado.ampliada .rolagem { max-height: none; }
   .rolagem img { display: block; width: 100%; height: auto; background: #fff; }
   .rolagem img + img { border-top: 4px solid var(--borda-clara); }
-  .formas { border: 2px solid var(--borda-clara); border-radius: 12px; padding: 12px 16px 16px; margin: 0;
-    display: flex; flex-direction: column; gap: 8px; }
-  .formas legend { font-size: 1.05rem; font-weight: 700; padding: 0 6px; }
-  .grade-formas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .forma {
-    display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; cursor: pointer;
-    border: 2px solid var(--borda); border-radius: 10px; background: #fff; font-weight: 600;
-  }
-  .forma input { width: 24px; height: 24px; flex: none; }
-  .forma.escolhida { border: 4px solid var(--azul); padding: 6px 12px; background: #e6eef8; }
   .acoes { display: flex; gap: 16px; flex-wrap: wrap; }
   table { width: 100%; border-collapse: collapse; font-size: 1rem; }
   caption { text-align: left; padding-bottom: 6px; }

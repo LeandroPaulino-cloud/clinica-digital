@@ -7,6 +7,8 @@
   import { registrarServiceWorker } from "./plataforma/atualizacao";
   import Configuracoes from "./telas/Configuracoes.svelte";
   import ImportarExtrato from "./telas/ImportarExtrato.svelte";
+  import Exportar from "./telas/Exportar.svelte";
+  import Historico from "./telas/Historico.svelte";
   import ImportarNota from "./telas/ImportarNota.svelte";
   import Inicio from "./telas/Inicio.svelte";
   import NavegadorNaoSuportado from "./telas/NavegadorNaoSuportado.svelte";
@@ -14,9 +16,10 @@
 
   const TITULOS: Record<string, string> = {
     "primeiro-uso": "Primeiro uso", inicio: "Início", configuracoes: "Configurações", "nao-suportado": "Navegador",
-    "importar-extrato": "Importar extrato", "importar-nota": "Importar nota fiscal",
+    "importar-extrato": "Importar extrato", "importar-nota": "Importar nota fiscal", historico: "Histórico por mês",
+    exportar: "Exportar planilha",
   };
-  const COM_EMPRESA = ["inicio", "configuracoes", "importar-extrato", "importar-nota"];
+  const COM_EMPRESA = ["inicio", "configuracoes", "importar-extrato", "importar-nota", "historico", "exportar"];
 
   onMount(() => {
     registrarServiceWorker(() => avisar("Pronto: a partir de agora o app funciona mesmo sem internet.", "sucesso"));
@@ -59,6 +62,10 @@
     <ImportarExtrato />
   {:else if app.tela === "importar-nota"}
     <ImportarNota />
+  {:else if app.tela === "historico"}
+    <Historico />
+  {:else if app.tela === "exportar"}
+    <Exportar />
   {:else}
     <div class="conteudo">
       <h1>Não foi possível abrir o app</h1>

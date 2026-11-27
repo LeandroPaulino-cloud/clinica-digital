@@ -8,13 +8,14 @@
  */
 
 import type { Clinica } from "../dados/clinica";
-import type { Empresa } from "../dados/db";
+import type { Empresa, Nota } from "../dados/db";
 import { lerPdf, MAX_PAGINAS } from "../leitura/pdf";
 import { prepararImagem } from "../ocr/imagem";
 import { lerImagemComPosicao } from "../ocr/ocr";
 import type { Linha } from "../regras/linhas";
 import { decodificarXml, lerNfsesXml, type NfseLida } from "../regras/nfse_xml";
-import { avisoLiquido, type CampoNota, extrairNota, type FormaPagamento, type NotaExtraida } from "../regras/nota_texto";
+import { avisoLiquido, type CampoNota, extrairNota, type FormaPagamento, FORMAS_PAGAMENTO, type NotaExtraida }
+  from "../regras/nota_texto";
 import {
   cnpjValido, cpfValido, type DataISO, formatarCnpj, formatarCpf, formatarData, formatarValor, normalizarNome, parseData,
   parseValor, soAlfanum,
@@ -213,6 +214,17 @@ export function formularioDaNota(n: NotaExtraida): FormularioNota {
     nome: n.nome ?? "", cpf: n.cpf ?? "", data: n.data ? formatarData(n.data) : "",
     valor: n.valorCentavos !== null ? formatarValor(n.valorCentavos) : "", forma: n.formaPagamento ?? "",
     numero: n.numero ?? "",
+  };
+}
+
+/** Formulário de correção de uma nota já gravada. Forma fora da lista (de versões antigas) fica para escolher. */
+export function formularioDaNotaGravada(n: Pick<Nota, "nome" | "cpf" | "data" | "valorCentavos" | "formaPagamento"
+  | "numeroNota">): FormularioNota {
+  return {
+    nome: n.nome ?? "", cpf: n.cpf ?? "", data: formatarData(n.data), valor: formatarValor(n.valorCentavos),
+    forma: (FORMAS_PAGAMENTO as readonly string[]).includes(n.formaPagamento ?? "") ? n.formaPagamento as FormaPagamento
+      : "",
+    numero: n.numeroNota ?? "",
   };
 }
 

@@ -6,6 +6,7 @@
  * Trocar a empresa ativa é só uma preferência: não dispara backup.
  */
 
+import { type DadosPainel, type ExtratoDoMes, notaDoPainel } from "../regras/painel";
 import { chave, cnpjValido, formatarCnpj, soAlfanum } from "../regras/validacao";
 import { type BancoClinica, type Empresa, type Importacao, type LancamentoExtrato, type Nota, type OrigemNota,
   type Posicao, type Recebimento, type SituacaoNota, TIPOS_EXTRATO } from "./db";
@@ -430,6 +431,22 @@ export class Clinica {
       r.totalNotasCentavos += n.valorCentavos;
     });
     return meses;
+  }
+
+  /** O que o painel usa (ver regras/painel.ts): as notas e o extrato somado por mês, de uma empresa ou das duas. */
+  async dadosDoPainel(empresaIds: number[]): Promise<DadosPainel> {
+    const extrato = new Map<string, ExtratoDoMes>();
+    const notas: DadosPainel["notas"] = [];
+    for (const id of empresaIds) {
+      await this.db.extrato.where("empresaId").equals(id).each((l) => {
+        let m = extrato.get(l.competencia);
+        if (!m) extrato.set(l.competencia, (m = { entradasCentavos: 0, saidasCentavos: 0, lancamentos: 0 }));
+        m.lancamentos++;
+        if (l.valorCentavos > 0) m.entradasCentavos += l.valorCentavos; else m.saidasCentavos += l.valorCentavos;
+      });
+      await this.db.notas.where("empresaId").equals(id).each((n) => { notas.push(notaDoPainel(n)); });
+    }
+    return { notas, extrato };
   }
 
   async lancamentosDoMes(empresaId: number, competencia: string): Promise<LancamentoExtrato[]> {

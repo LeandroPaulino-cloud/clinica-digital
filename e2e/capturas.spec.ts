@@ -23,7 +23,7 @@ test("capturas da importação de extrato", async () => {
     const { contexto, pagina } = await abrir(perfil);
     await configurar(pagina);
     await pagina.screenshot({ path: join(destino!, "1-inicio.png") });
-    await pagina.getByRole("button", { name: "Importar extrato (.ofx)" }).click();
+    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
     await pagina.screenshot({ path: join(destino!, "2-escolher.png") });
     await pagina.locator('input[type="file"]').setInputFiles(arquivo);
     await expect(pagina.getByRole("heading", { name: "Confira antes de importar" })).toBeVisible();
@@ -31,6 +31,39 @@ test("capturas da importação de extrato", async () => {
     await pagina.getByRole("button", { name: /^Importar na empresa/ }).click();
     await expect(pagina.getByRole("heading", { name: "✓ Extrato importado" })).toBeVisible();
     await pagina.screenshot({ path: join(destino!, "4-resultado.png") });
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});
+
+test("capturas da importação de planilha .xlsx", async () => {
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-cap-"));
+  try {
+    const h = new Date();
+    const d = (dia: number) => new Date(Date.UTC(h.getFullYear(), h.getMonth(), dia));
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet("Extrato").addRows([
+      ["Bradesco - Extrato"], ["Agência: 0456", "Conta: 7788-9"],
+      ["Data", "Lançamento", "Dcto.", "Crédito (R$)", "Débito (R$)", "Saldo (R$)"],
+      [d(1), "SALDO ANTERIOR", null, null, null, 1000],
+      [d(2), "TRANSFERENCIA PIX", "123", 1200, null, 2200], [null, "REM: PACIENTE TESTE", null, null, null, null],
+      [d(3), "TARIFA BANCARIA", null, null, 12.9, 2187.1], [d(4), "PAGAMENTO FORNECEDOR EXEMPLO", null, null, 450, 1737.1],
+    ]);
+    const arquivo = join(perfil, "extrato.xlsx");
+    writeFileSync(arquivo, new Uint8Array(await wb.xlsx.writeBuffer()));
+    const { contexto, pagina } = await abrir(perfil);
+    await configurar(pagina);
+    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
+    const errado = join(perfil, "extrato.xls");
+    writeFileSync(errado, "x");
+    await pagina.locator('input[type="file"]').setInputFiles(errado);
+    await expect(pagina.getByRole("alert")).toBeVisible();
+    await pagina.screenshot({ path: join(destino!, "5-formato-xls.png") });
+    await pagina.locator('input[type="file"]').setInputFiles(arquivo);
+    await expect(pagina.getByRole("heading", { name: "Confira antes de importar" })).toBeVisible();
+    await pagina.screenshot({ path: join(destino!, "6-previa-xlsx.png"), fullPage: true });
     await contexto.close();
   } finally {
     apagarPerfil(perfil);

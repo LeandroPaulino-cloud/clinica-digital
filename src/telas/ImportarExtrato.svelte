@@ -1,4 +1,5 @@
-<!-- Importar extrato (.ofx): escolher o arquivo, conferir a prévia (empresa de destino em destaque) e importar. -->
+<!-- Importar extrato (.ofx ou planilha .xlsx): escolher o arquivo, conferir a prévia (empresa de destino em destaque)
+     e importar. -->
 <script lang="ts">
   import { avisar } from "../avisos.svelte";
   import ArquivoEntrada from "../componentes/ArquivoEntrada.svelte";
@@ -8,9 +9,10 @@
   import { CORES_EMPRESA, cnpjFormatado } from "../dados/clinica";
   import type { Empresa } from "../dados/db";
   import { app, clinica, irPara, sincronizador, trocarEmpresa } from "../estado.svelte";
-  import { confirmarExtrato, descreverConta, type ExtratoPreparado, prepararExtrato, type ResultadoExtrato,
-    verificarContas } from "../importar/extrato";
+  import { confirmarExtrato, descreverConta, type ExtratoPreparado, formatoDoArquivo, prepararExtrato,
+    type ResultadoExtrato, verificarContas } from "../importar/extrato";
   import { nomeBanco, OfxInvalido } from "../regras/ofx";
+  import { PlanilhaInvalida } from "../regras/planilha_extrato";
   import { formatarData, formatarDinheiro } from "../regras/validacao";
 
   type Etapa = "escolher" | "lendo" | "previa" | "gravando" | "resultado";
@@ -29,10 +31,18 @@
 
   function focarTitulo() { queueMicrotask(() => titulo?.focus()); }
 
+  /** Planilhas em outros formatos: dá para salvar de novo como .xlsx no Excel ou no LibreOffice. */
+  const OUTROS_FORMATOS: Record<string, string> = { xls: "formato antigo do Excel", ods: "planilha do LibreOffice",
+    csv: "texto separado por vírgulas", xlsm: "planilha do Excel com macros" };
+
   async function escolheu(arquivo: File) {
     erro = "";
-    if (!/\.ofx$/i.test(arquivo.name)) {
-      erro = "Escolha um arquivo .ofx (o extrato baixado no site do banco no formato OFX).";
+    if (!formatoDoArquivo(arquivo.name)) {
+      const ext = /\.([a-z0-9]+)$/i.exec(arquivo.name)?.[1]?.toLowerCase() ?? "";
+      erro = OUTROS_FORMATOS[ext]
+        ? `Este arquivo é .${ext} (${OUTROS_FORMATOS[ext]}). Abra no Excel ou no LibreOffice, use “Salvar como” e `
+          + "escolha “Pasta de Trabalho do Excel (.xlsx)”. Depois escolha aqui o arquivo novo."
+        : "Escolha o extrato baixado do banco: arquivo .ofx ou planilha .xlsx.";
       return;
     }
     etapa = "lendo";
@@ -42,8 +52,9 @@
       etapa = "previa";
       focarTitulo();
     } catch (e) {
-      erro = e instanceof OfxInvalido ? e.message : "Não foi possível ler este arquivo. Ele pode estar danificado.";
-      if (!(e instanceof OfxInvalido)) console.error(e);
+      const conhecido = e instanceof OfxInvalido || e instanceof PlanilhaInvalida;
+      erro = conhecido ? (e as Error).message : "Não foi possível ler este arquivo. Ele pode estar danificado.";
+      if (!conhecido) console.error(e);
       etapa = "escolher";
     }
   }
@@ -100,14 +111,15 @@
 
 <div class="conteudo">
   {#if etapa === "escolher" || etapa === "lendo"}
-    <h1 bind:this={titulo} tabindex="-1">Importar extrato do banco (.ofx)</h1>
+    <h1 bind:this={titulo} tabindex="-1">Importar extrato do banco</h1>
     <p style="font-size: 1.1rem">No site ou no aplicativo do banco, baixe o extrato no formato <strong>OFX</strong>
-      (às vezes chamado de “Money”). Depois escolha o arquivo aqui. Antes de gravar, você confere tudo.</p>
+      (às vezes chamado de “Money”) ou como <strong>planilha do Excel (.xlsx)</strong>. Depois escolha o arquivo aqui.
+      Antes de gravar, você confere tudo.</p>
     <p>Os lançamentos vão para a empresa ativa: <strong>{app.ativa?.nome}</strong>. Você pode trocar na próxima tela.</p>
     {#if etapa === "lendo"}
       <p role="status" class="cartao" style="font-size: 1.2rem; font-weight: 700">Lendo o extrato…</p>
     {:else}
-      <ArquivoEntrada aceita=".ofx,.OFX" textoBotao="Escolher o arquivo do extrato (.ofx)"
+      <ArquivoEntrada aceita=".ofx,.xlsx" textoBotao="Escolher o arquivo do extrato (.ofx ou .xlsx)"
         dica="Ou arraste o arquivo para cá." aoEscolher={escolheu} />
     {/if}
     {#if erro}<p class="aviso erro" role="alert">{erro}</p>{/if}
@@ -115,6 +127,12 @@
   {:else if (etapa === "previa" || etapa === "gravando") && prep}
     <h1 bind:this={titulo} tabindex="-1">Confira antes de importar</h1>
     <p class="suave">Arquivo: {prep.arquivo}</p>
+    {#if prep.detalhes.length}
+      <div class="cartao coluna" style="gap: 6px">
+        <p style="margin: 0"><strong>Como a planilha foi lida</strong> (confira se as colunas estão certas):</p>
+        <ul style="margin: 0">{#each prep.detalhes as d}<li>{d}</li>{/each}</ul>
+      </div>
+    {/if}
 
     <section class="cartao coluna destino" style:border-color={app.ativa ? CORES_EMPRESA[app.ativa.posicao] : undefined}
       aria-labelledby="titulo-destino">
@@ -129,7 +147,7 @@
         {nomeEmpresa(j.empresaId)}. Os lançamentos repetidos não entram de novo.</p>
     {/each}
 
-    {#each prep.contas as c (c.conta ?? "") }
+    {#each prep.contas as c, i (i)}
       <section class="cartao coluna" aria-label={descreverConta(c, nomeBanco(c.banco))}>
         <h2>{descreverConta(c, nomeBanco(c.banco))}</h2>
         {#if c.outraEmpresa}
@@ -139,6 +157,12 @@
             <label class="confirma"><input type="checkbox" bind:checked={confirmouConta} />
               Confirmo que esta conta é da empresa {app.ativa?.nome}</label>
           </div>
+        {/if}
+        {#if c.parecidos}
+          <p class="aviso" role="note">Atenção: {c.parecidos} {c.parecidos === 1 ? "lançamento deste arquivo tem" :
+            "lançamentos deste arquivo têm"} a mesma data e o mesmo valor de lançamentos que já estão na empresa
+            <strong>{app.ativa?.nome}</strong>, vindos de outro arquivo. Se você já importou este extrato em outro formato
+            (.ofx ou .xlsx), não importe de novo, para não contar duas vezes.</p>
         {/if}
         <p style="margin: 0">Período: <strong>{formatarData(c.inicio)} a {formatarData(c.fim)}</strong> ·
           {c.lancamentos.length} {c.lancamentos.length === 1 ? "lançamento" : "lançamentos"}</p>

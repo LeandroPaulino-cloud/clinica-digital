@@ -82,7 +82,7 @@
     <h2 id="titulo-importar">Importar</h2>
     <div class="linha">
       <button type="button" class="botao grande" onclick={() => irPara("importar-extrato")}>
-        <span class="icone" aria-hidden="true">🏦</span> Importar extrato (.ofx)
+        <span class="icone" aria-hidden="true">🏦</span> Importar extrato (.ofx ou .xlsx)
       </button>
       <button type="button" class="botao grande" aria-disabled="true" aria-describedby="em-breve" onclick={emBreve}>
         <span class="icone" aria-hidden="true">🧾</span> Importar print de nota

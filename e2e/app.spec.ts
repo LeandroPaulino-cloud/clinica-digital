@@ -80,7 +80,7 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
       .toHaveAttribute("aria-pressed", "true");
     expect(await pagina.locator(".faixa").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(corAntes);
     await expect(pagina.getByRole("button", { name: /Importar print de nota/ })).toHaveAttribute("aria-disabled", "true");
-    await expect(pagina.getByRole("button", { name: "Importar extrato (.ofx)" })).not.toHaveAttribute("aria-disabled");
+    await expect(pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" })).not.toHaveAttribute("aria-disabled");
 
     // a política de segurança bloqueia qualquer envio para fora do site
     const bloqueado = await pagina.evaluate(async () => {

@@ -7,7 +7,7 @@ separadas por empresa (CNPJ) e por mês. Roda inteiro no navegador **Microsoft E
 Todos os arquivos do app (inclusive o leitor de imagens, o modelo de português e o leitor de PDF) vêm do próprio site, e uma
 política de segurança (CSP) faz o navegador bloquear qualquer envio para outro endereço.
 
-> Estado atual (versão 0.5.0): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
+> Estado atual (versão 0.6.0, com o visual novo de sistema de gestão: barra lateral, telas compactas): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
 > internet, **importar extrato** (.ofx ou planilha .xlsx do banco) e **importar nota fiscal** (print colado com Ctrl+V,
 > imagem, PDF ou XML), sempre com conferência e desfazer; **painel** com os números do mês e o gráfico dos últimos
 > 12 meses; **histórico por mês** (corrigir ou excluir nota, desfazer importação); **exportar** a planilha em .xlsx

@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 import { NOMES_MESES } from "../src/regras/meses";
-import { abrir, apagarPerfil, bytesDoArquivo, configurar, linhasDaPlanilha } from "./ajuda";
+import { abrir, apagarPerfil, bytesDoArquivo, configurar, linhasDaPlanilha, menu } from "./ajuda";
 
 const h = new Date();
 const comp = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -47,37 +47,37 @@ test("painel, histórico (corrigir, excluir, desfazer) e exportar .xlsx e .ods",
     const indicador = (rotulo: string) => pagina.locator(".indicador").filter({ hasText: rotulo });
 
     // ---------------------------------------------------------------- dados: extrato de 2 meses e 2 notas
-    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
+    await menu(pagina, "Importar extrato");
     await pagina.locator('input[type="file"]').setInputFiles(ofx);
     await pagina.getByRole("button", { name: /^Importar na empresa/ }).click();
-    await expect(pagina.getByRole("heading", { name: "✓ Extrato importado" })).toBeVisible();
-    await pagina.getByRole("button", { name: "Voltar ao início" }).last().click();
-    await pagina.getByRole("button", { name: "Importar nota fiscal (print, PDF ou XML)" }).click();
+    await expect(pagina.getByRole("heading", { name: "Extrato importado" })).toBeVisible();
+    await menu(pagina, "Painel");
+    await menu(pagina, "Importar notas");
     await pagina.locator('input[type="file"]').setInputFiles(xml);
     for (const forma of ["Pix", "Dinheiro"]) {
       await expect(pagina.getByRole("heading", { name: "Confira a nota antes de gravar" })).toBeVisible();
       await pagina.getByRole("radio", { name: forma }).check();
       await pagina.getByRole("button", { name: /^Gravar nota/ }).click();
     }
-    await expect(pagina.getByRole("heading", { name: "✓ 2 notas gravadas" })).toBeVisible();
-    await pagina.getByRole("button", { name: "Voltar ao início" }).last().click();
+    await expect(pagina.getByRole("heading", { name: "2 notas gravadas" })).toBeVisible();
+    await menu(pagina, "Painel");
 
     // ---------------------------------------------------------------- painel e gráfico
     await expect(pagina.getByRole("heading", { name: `Resumo de ${nome(h)}` })).toBeVisible();
     await expect(indicador("Entradas no extrato")).toContainText("R$ 1.000,00");
     await expect(indicador("Saldo do mês")).toContainText("R$ 800,00");
-    await expect(indicador("Notas do mês")).toContainText("2 · R$ 280,00");
+    await expect(indicador("Notas do mês")).toContainText("R$ 280,00");
     await pagina.getByRole("button", { name: new RegExp(`^${titulo(anteriorData)}: entradas R\\$ 3\\.000,00`) }).click();
     await expect(pagina.getByRole("heading", { name: `Resumo de ${nome(anteriorData)}` })).toBeVisible();
     await expect(indicador("Saídas no extrato")).toContainText("-R$ 500,00");
     await pagina.getByRole("button", { name: /^Próximo mês/ }).click();
     await expect(pagina.getByRole("heading", { name: `Resumo de ${nome(h)}` })).toBeVisible();
-    await pagina.getByRole("button", { name: "Ver como tabela" }).click();
+    await pagina.getByRole("button", { name: "Tabela", exact: true }).click();
     await expect(pagina.getByRole("row", { name: new RegExp(`${titulo(anteriorData)} R\\$ 3\\.000,00 -R\\$ 500,00 R\\$ 2\\.500,00`) }))
       .toBeVisible();
 
     // ---------------------------------------------------------------- histórico: corrigir e excluir nota
-    await pagina.getByRole("button", { name: `Ver ${titulo(h)} em detalhes` }).click();
+    await pagina.getByRole("button", { name: `Ver ${NOMES_MESES[h.getMonth()]} em detalhes` }).click();
     await expect(pagina.getByRole("heading", { name: titulo(h), level: 1 })).toBeVisible();
     await expect(pagina.getByRole("heading", { name: "Notas do mês (2)" })).toBeVisible();
     await pagina.getByRole("button", { name: "Corrigir a nota de Ana Teste" }).click();
@@ -97,8 +97,8 @@ test("painel, histórico (corrigir, excluir, desfazer) e exportar .xlsx e .ods",
       .slice(1).map((l) => [l[2], l[5]]), { timeout: 20_000 }).toEqual([["Ana Teste", 210]]);
 
     // ---------------------------------------------------------------- exportar .xlsx (todos os meses) e .ods (um mês)
-    await pagina.getByRole("button", { name: "Voltar ao início" }).last().click();
-    await pagina.getByRole("button", { name: "Exportar planilha (.xlsx ou .ods)" }).click();
+    await menu(pagina, "Painel");
+    await menu(pagina, "Exportar");
     await expect(pagina.getByRole("heading", { name: "Exportar planilha" })).toBeVisible();
     await pagina.getByRole("radio", { name: "Todos os meses" }).check();
     await expect(pagina.getByText("A planilha vai ter 4 lançamentos do extrato e 1 nota.")).toBeVisible();
@@ -124,13 +124,15 @@ test("painel, histórico (corrigir, excluir, desfazer) e exportar .xlsx e .ods",
     expect(conteudo).not.toContain("MATERIAL EXEMPLO"); // é do mês atual
 
     // ---------------------------------------------------------------- desfazer a importação do extrato pelo histórico
-    await pagina.getByRole("button", { name: "Voltar ao início" }).last().click();
+    await menu(pagina, "Painel");
     await pagina.getByRole("button", { name: "Histórico de todos os meses" }).click();
     await pagina.getByRole("button", { name: `Ver ${nome(h)}` }).click();
+    await pagina.getByRole("tab", { name: /Importações/ }).click();
     await pagina.getByRole("button", { name: "Desfazer a importação de extrato.ofx" }).click();
     await expect(pagina.getByRole("dialog")).toContainText("4 lançamentos");
     await pagina.getByRole("dialog").getByRole("button", { name: "Sim, desfazer" }).click();
     await expect(pagina.getByText(/Importação desfeita: 4 lançamentos removidos/)).toBeVisible();
+    await pagina.getByRole("tab", { name: /Extrato/ }).click();
     await expect(pagina.getByText("Nenhum lançamento do extrato neste mês.")).toBeVisible();
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Extrato")).length,
       { timeout: 20_000 }).toBe(1);

@@ -155,7 +155,7 @@
         {nomeEmpresa(j.empresaId)}. Os lançamentos repetidos não entram de novo.</p>
     {/each}
     {#if prep.detalhes.length}
-      <details class="cartao leitura">
+      <details class="cartao leitura" open>
         <summary>Como a planilha foi lida (confira se as colunas estão certas)</summary>
         <ul>{#each prep.detalhes as d}<li>{d}</li>{/each}</ul>
       </details>

@@ -67,20 +67,20 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
     await pagina.getByRole("button", { name: "Escolher pasta neste computador" }).click();
 
     await expect(pagina.getByText("Empresa ativa")).toBeVisible();
-    await expect(pagina.locator(".faixa")).toContainText("Consultório Exemplo Centro");
-    await expect(pagina.locator(".faixa")).toContainText("CNPJ 11.222.333/0001-81");
+    await expect(pagina.locator(".contexto")).toContainText("Consultório Exemplo Centro");
+    await expect(pagina.locator(".contexto")).toContainText("CNPJ 11.222.333/0001-81");
     await expect.poll(() => arquivosDaPasta(pagina), { timeout: 30_000 })
       .toEqual(["Backups", "Consultório Exemplo Centro.xlsx", "Consultório Exemplo Norte.xlsx"]);
 
     // troca de empresa: faixa muda de cor, mostra o nome e o botão fica marcado
-    const corAntes = await pagina.locator(".faixa").evaluate((el) => getComputedStyle(el).backgroundColor);
+    const corAntes = await pagina.locator(".linha-empresa").evaluate((el) => getComputedStyle(el).backgroundColor);
     await pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ/ }).click();
-    await expect(pagina.locator(".faixa")).toContainText("Consultório Exemplo Norte");
+    await expect(pagina.locator(".contexto")).toContainText("Consultório Exemplo Norte");
     await expect(pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ.*empresa ativa/ }))
       .toHaveAttribute("aria-pressed", "true");
-    expect(await pagina.locator(".faixa").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(corAntes);
-    await expect(pagina.getByRole("button", { name: "Importar nota fiscal (print, PDF ou XML)" })).not.toHaveAttribute("aria-disabled");
-    await expect(pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" })).not.toHaveAttribute("aria-disabled");
+    expect(await pagina.locator(".linha-empresa").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe(corAntes);
+    await expect(pagina.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: "Importar notas" }))
+      .toBeVisible();
 
     // a política de segurança bloqueia qualquer envio para fora do site
     const bloqueado = await pagina.evaluate(async () => {
@@ -94,7 +94,7 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
 
     // ---------------------------------------------------------------- 2) fechar e abrir SEM INTERNET
     ({ contexto, pagina, externos } = await abrir(perfil, true));
-    await expect(pagina.locator(".faixa")).toContainText("Consultório Exemplo Norte"); // dados e empresa ativa mantidos
+    await expect(pagina.locator(".contexto")).toContainText("Consultório Exemplo Norte"); // dados e empresa ativa mantidos
     await expect(pagina.getByRole("heading", { name: /Resumo de/ })).toBeVisible();
 
     // o leitor de imagens também funciona sem internet (motor e modelo servidos pelo próprio app)
@@ -120,7 +120,7 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
     await pagina.getByRole("button", { name: /Restaurar o backup escolhido/ }).click();
     await pagina.getByRole("dialog").getByRole("button", { name: "Sim, restaurar" }).click();
 
-    await expect(pagina.locator(".faixa")).toContainText("Consultório Exemplo Norte", { timeout: 30_000 });
+    await expect(pagina.locator(".contexto")).toContainText("Consultório Exemplo Norte", { timeout: 30_000 });
     await expect(pagina.getByRole("button", { name: /Consultório Exemplo Centro, CNPJ 11.222.333\/0001-81/ })).toBeVisible();
     expect(externos).toEqual([]);
     await contexto.close();

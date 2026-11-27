@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { abrir, apagarPerfil, configurar, linhasDaPlanilha } from "./ajuda";
+import { abrir, apagarPerfil, configurar, linhasDaPlanilha, menu } from "./ajuda";
 
 // Extrato fictício com datas do mês atual (para aparecer no resumo do mês da tela inicial).
 function extratoDoMes(pasta: string): string {
@@ -35,15 +35,15 @@ test("importar extrato: prévia, planilha, repetidos, desfazer e empresa errada"
     };
 
     // ---------------------------------------------------------------- prévia e importação
-    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
+    await menu(pagina, "Importar extrato");
     await importarArquivo();
     await expect(pagina.getByRole("heading", { name: /Vai para a empresa: Consultório Exemplo Centro/ })).toBeVisible();
     await expect(pagina.getByRole("heading", { name: "Itaú (341) · Agência 1234 · Conta 12345-6" })).toBeVisible();
     await expect(pagina.getByText("R$ 1.550,00")).toBeVisible(); // entradas
     await expect(pagina.getByText("-R$ 189,90").first()).toBeVisible(); // saídas
     await pagina.getByRole("button", { name: "Importar na empresa Consultório Exemplo Centro" }).click();
-    await expect(pagina.getByRole("heading", { name: "✓ Extrato importado" })).toBeVisible();
-    await expect(pagina.getByText("3 lançamentos novos, 0 já existiam.")).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Extrato importado" })).toBeVisible();
+    await expect(pagina.getByText(/3\ lançamentos\ novos,\ 0\ já\ existiam/)).toBeVisible();
 
     // a planilha da empresa na pasta recebeu os lançamentos
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Extrato")).length,
@@ -64,21 +64,21 @@ test("importar extrato: prévia, planilha, repetidos, desfazer e empresa errada"
     // ---------------------------------------------------------------- importar de novo e repetir (nada entra duas vezes)
     await importarArquivo();
     await pagina.getByRole("button", { name: "Importar na empresa Consultório Exemplo Centro" }).click();
-    await expect(pagina.getByText("3 lançamentos novos, 0 já existiam.")).toBeVisible();
+    await expect(pagina.getByText(/3\ lançamentos\ novos,\ 0\ já\ existiam/)).toBeVisible();
     await pagina.getByRole("button", { name: "Importar outro extrato" }).click();
     await importarArquivo();
     await expect(pagina.getByText(/Este mesmo arquivo já foi importado em/)).toBeVisible();
     await pagina.getByRole("button", { name: "Importar na empresa Consultório Exemplo Centro" }).click();
-    await expect(pagina.getByText("0 lançamentos novos, 3 já existiam.")).toBeVisible();
+    await expect(pagina.getByText(/0\ lançamentos\ novos,\ 3\ já\ existiam/)).toBeVisible();
 
     // o resumo do mês na tela inicial mostra os valores
-    await pagina.getByRole("button", { name: "Voltar ao início" }).first().click();
+    await menu(pagina, "Painel");
     await expect(pagina.locator(".indicador").filter({ hasText: "Entradas no extrato" })).toContainText("R$ 1.550,00");
     await expect(pagina.locator(".indicador").filter({ hasText: "Saldo do mês" })).toContainText("R$ 1.360,10");
 
     // ---------------------------------------------------------------- proteção: mesma conta na outra empresa
     await pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ/ }).click();
-    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
+    await menu(pagina, "Importar extrato");
     await importarArquivo();
     await expect(pagina.getByText(/esta conta já foi importada na empresa/)).toBeVisible();
     const botao = pagina.getByRole("button", { name: "Importar na empresa Consultório Exemplo Norte" });
@@ -86,9 +86,9 @@ test("importar extrato: prévia, planilha, repetidos, desfazer e empresa errada"
     await pagina.getByLabel("Confirmo que esta conta é da empresa Consultório Exemplo Norte").check();
     await expect(botao).toBeEnabled();
     // trocar o destino para a empresa certa ali mesmo: o aviso some
-    await pagina.getByRole("region", { name: /Vai para a empresa/ }).getByRole("button", { name: /Consultório Exemplo Centro, CNPJ/ }).click();
+    await pagina.getByRole("button", { name: "Trocar para Consultório Exemplo Centro" }).click();
     await expect(pagina.getByText(/esta conta já foi importada na empresa/)).toHaveCount(0);
-    await expect(pagina.locator(".faixa")).toContainText("Consultório Exemplo Centro");
+    await expect(pagina.locator(".contexto")).toContainText("Consultório Exemplo Centro");
 
     // arquivo errado
     await pagina.getByRole("button", { name: "Cancelar" }).click();
@@ -132,7 +132,7 @@ test("importar extrato em planilha .xlsx e avisar quando o mesmo extrato vem dep
     const { contexto, pagina, externos } = await abrir(perfil);
     await configurar(pagina);
 
-    await pagina.getByRole("button", { name: "Importar extrato (.ofx ou .xlsx)" }).click();
+    await menu(pagina, "Importar extrato");
     await pagina.locator('input[type="file"]').setInputFiles(xlsx);
     await expect(pagina.getByRole("heading", { name: "Confira antes de importar" })).toBeVisible();
     await expect(pagina.getByText("Como a planilha foi lida")).toBeVisible();
@@ -141,7 +141,7 @@ test("importar extrato em planilha .xlsx e avisar quando o mesmo extrato vem dep
     await expect(pagina.getByRole("heading", { name: "Itaú (341) · Agência 1234 · Conta 12345-6" })).toBeVisible();
     await expect(pagina.getByText("R$ 1.550,00")).toBeVisible();
     await pagina.getByRole("button", { name: "Importar na empresa Consultório Exemplo Centro" }).click();
-    await expect(pagina.getByText("3 lançamentos novos, 0 já existiam.")).toBeVisible();
+    await expect(pagina.getByText(/3\ lançamentos\ novos,\ 0\ já\ existiam/)).toBeVisible();
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Extrato")).length,
       { timeout: 20_000 }).toBe(4);
 

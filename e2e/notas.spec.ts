@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 import { DANFSE_PADRAO, type DadosDanfse, htmlDanfse } from "../tests/danfse";
-import { abrir, apagarPerfil, configurar, linhasDaPlanilha } from "./ajuda";
+import { abrir, apagarPerfil, configurar, linhasDaPlanilha, menu } from "./ajuda";
 
 const NOTA_NORTE: DadosDanfse = {
   ...DANFSE_PADRAO, numero: "981", emissao: "14/11/2026 16:02:10",
@@ -64,8 +64,8 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     const conferir = pagina.getByRole("heading", { name: "Confira a nota antes de gravar" });
 
     // ---------------------------------------------------------------- print colado (OCR)
-    await pagina.getByRole("button", { name: "Importar nota fiscal (print, PDF ou XML)" }).click();
-    await expect(pagina.getByRole("heading", { name: "Importar nota fiscal" })).toBeVisible();
+    await menu(pagina, "Importar notas");
+    await expect(pagina.getByRole("heading", { name: "Importar notas" })).toBeVisible();
     await colarPrint(pagina, centro.png);
     await expect(conferir).toBeVisible({ timeout: 120_000 });
     await expect(pagina.getByRole("img", { name: "Imagem da nota fiscal que foi lida" })).toBeVisible();
@@ -80,7 +80,7 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     await expect(pagina.getByRole("radio", { name: "Pix" })).toBeFocused();
     await pagina.getByRole("radio", { name: "Pix" }).check();
     await pagina.getByRole("button", { name: "Gravar nota na empresa Consultório Exemplo Centro" }).click();
-    await expect(pagina.getByRole("heading", { name: "✓ Nota gravada" })).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Nota gravada" })).toBeVisible();
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Notas")).length,
       { timeout: 20_000 }).toBe(2);
     const notas = await linhasDaPlanilha(pagina, "Consultório Exemplo Centro.xlsx", "Notas");
@@ -94,7 +94,7 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     await expect(pagina.getByText(/tem o mesmo número de nota/)).toBeVisible();
     await expect(pagina.getByLabel("CPF do paciente")).toHaveValue("418.329.760-50");
     await pagina.getByRole("button", { name: "Cancelar" }).click();
-    await expect(pagina.getByRole("heading", { name: "Importar nota fiscal" })).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Importar notas" })).toBeVisible();
 
     // ---------------------------------------------------------------- PDF da outra empresa
     await pagina.locator('input[type="file"]').setInputFiles(pdfNorte);
@@ -107,7 +107,7 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     await expect(pagina.getByText(/o CNPJ de quem emitiu esta nota é da empresa/)).toHaveCount(0);
     await pagina.getByRole("radio", { name: "Cartão de crédito" }).check();
     await pagina.getByRole("button", { name: "Gravar nota na empresa Consultório Exemplo Norte" }).click();
-    await expect(pagina.getByRole("heading", { name: "✓ Nota gravada" })).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Nota gravada" })).toBeVisible();
     await expect.poll(async () => (await linhasDaPlanilha(pagina, "Consultório Exemplo Norte.xlsx", "Notas")).length,
       { timeout: 20_000 }).toBe(2);
     expect((await linhasDaPlanilha(pagina, "Consultório Exemplo Norte.xlsx", "Notas"))[1]!.slice(2)).toEqual(
@@ -125,7 +125,7 @@ test("importar nota: print, PDF, XML, outra empresa, repetida, pular e desfazer"
     await expect(pagina.getByText(/nota 2 de 2 deste arquivo/)).toBeVisible();
     await expect(pagina.getByLabel("Nome do paciente")).toHaveValue("Bruno Teste");
     await pagina.getByRole("button", { name: "Pular esta nota" }).click();
-    await expect(pagina.getByRole("heading", { name: "✓ Nota gravada" })).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Nota gravada" })).toBeVisible();
     await expect(pagina.getByText("1 nota gravada · 1 pulada.")).toBeVisible();
 
     // ---------------------------------------------------------------- desfazer

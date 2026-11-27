@@ -57,6 +57,11 @@ export async function configurar(pagina: Page): Promise<void> {
   await expect(pagina.getByText("Empresa ativa")).toBeVisible();
 }
 
+/** Clica num item do menu da barra lateral. */
+export async function menu(pagina: Page, item: string): Promise<void> {
+  await pagina.getByRole("navigation", { name: "Menu principal" }).getByRole("button", { name: item, exact: true }).click();
+}
+
 export async function arquivosDaPasta(pagina: Page): Promise<string[]> {
   return pagina.evaluate(async () => {
     const pasta = await (await navigator.storage.getDirectory()).getDirectoryHandle("Planilhas Clinica");

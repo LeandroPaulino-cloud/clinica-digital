@@ -7,12 +7,14 @@ separadas por empresa (CNPJ) e por mês. Roda inteiro no navegador **Microsoft E
 Todos os arquivos do app (inclusive o leitor de imagens, o modelo de português e o leitor de PDF) vêm do próprio site, e uma
 política de segurança (CSP) faz o navegador bloquear qualquer envio para outro endereço.
 
-> Estado atual (versão 0.7.0: visual de sistema de gestão; o print da lista de notas do sistema da clínica, com várias
-> notas, é lido de uma vez, com recebimento e situação de cada nota): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
-> internet, **importar extrato** (.ofx ou planilha .xlsx do banco) e **importar nota fiscal** (print colado com Ctrl+V,
-> imagem, PDF ou XML), sempre com conferência e desfazer; **painel** com os números do mês e o gráfico dos últimos
-> 12 meses; **histórico por mês** (corrigir ou excluir nota, desfazer importação); **exportar** a planilha em .xlsx
-> ou .ods (todos os meses ou um mês).
+> Estado atual (versão 0.8.0: painel para decisão de compra, com simulador e estilo de gráfico escolhível): cadastro
+> das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem internet, **importar extrato** (.ofx ou
+> planilha .xlsx do banco) e **importar nota fiscal** (print colado com Ctrl+V, imagem, PDF ou XML; o print da lista de
+> notas do sistema da clínica, com várias notas, é lido de uma vez), sempre com conferência e desfazer; **painel**
+> (mês, 3, 6 ou 12 meses; uma empresa ou as duas somadas; faturamento, recebido, resultado do extrato com margem, ticket
+> médio e pacientes, com comparação; leitura rápida em frases; simulador de compra; 4 gráficos em colunas, linhas,
+> área, barras, rosca ou tabela, com o estilo lembrado; notas processando); **histórico por mês** (corrigir ou excluir
+> nota, desfazer importação); **exportar** a planilha em .xlsx ou .ods (todos os meses ou um mês).
 
 ## Para quem usa
 

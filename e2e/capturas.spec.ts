@@ -133,3 +133,30 @@ test("capturas das telas refeitas", async () => {
     apagarPerfil(perfil);
   }
 });
+
+test("captura da conferência de várias notas", async () => {
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-cap-"));
+  try {
+    const { contexto, pagina } = await abrir(perfil);
+    await pagina.setViewportSize({ width: 1440, height: 960 });
+    await configurar(pagina);
+    const { htmlLista } = await import("../tests/lista_ficticia");
+    const p = await contexto.newPage();
+    await p.setViewportSize({ width: 1700, height: 500 });
+    await p.setContent(htmlLista());
+    const png = await p.locator("#lista").screenshot();
+    await p.close();
+    await menu(pagina, "Importar notas");
+    await pagina.evaluate((b64) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], "image.png", { type: "image/png" }));
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt }));
+    }, png.toString("base64"));
+    await expect(pagina.getByRole("heading", { name: "Confira as notas antes de gravar" })).toBeVisible({ timeout: 120_000 });
+    await pagina.locator(".notificacao button").evaluateAll((bs) => bs.forEach((b) => (b as HTMLButtonElement).click()));
+    await pagina.screenshot({ path: join(destino!, "50-lote.png"), fullPage: true });
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});

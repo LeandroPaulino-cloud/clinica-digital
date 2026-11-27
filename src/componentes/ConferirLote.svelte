@@ -181,9 +181,7 @@
             opcoes={OPCOES_RECEBIMENTO} confira={l.confira.recebimento} aoEditar={() => editou(l, "recebimento")} />
           <CampoEscolha id={`l${i}-situacao`} rotulo="Situação da nota" bind:valor={l.form.situacao} vazio="Não informada"
             opcoes={OPCOES_SITUACAO} confira={l.confira.situacao} aoEditar={() => editou(l, "situacao")} />
-          <div class="largo">
-            <CampoConferir id={`l${i}-descricao`} rotulo="Descrição" bind:valor={l.form.descricao} />
-          </div>
+          <CampoConferir id={`l${i}-descricao`} rotulo="Descrição" bind:valor={l.form.descricao} />
         </div>
         {#if l.parecidas.length || repetidaNoPrint(i)}
           <div class="aviso erro repetida" role="alert">

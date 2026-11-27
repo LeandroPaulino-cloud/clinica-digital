@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { empresaDaNota, formularioDaNota, gravarNota, lerArquivoDeNota, mensagemFormato, tipoDoArquivo,
+import { empresaDaNota, formularioDaNota, type FormularioNota, gravarNota, lerArquivoDeNota, mensagemFormato, tipoDoArquivo,
   validarFormulario } from "../src/importar/nota";
 import { extrairNota } from "../src/regras/nota_texto";
 import { linhasDeTexto } from "../src/regras/linhas";
@@ -19,9 +19,9 @@ const lote = `<ListaNfse>${["124", "125"].map((n) => `<CompNfse><Nfse><InfNfse><
   <RazaoSocial>JOANA TESTE</RazaoSocial></TomadorServico><Servico><Valores><ValorServicos>${n}.00</ValorServicos>
   </Valores></Servico></InfNfse></Nfse></CompNfse>`).join("")}</ListaNfse>`;
 
-const form = (extra: Partial<Parameters<typeof validarFormulario>[0]> = {}) => ({
-  nome: "Carlos Eduardo Lima", cpf: "418.329.760-50", data: "12/11/2026", valor: "350,00", forma: "Pix" as const,
-  numero: "457", ...extra });
+const form = (extra: Partial<FormularioNota> = {}): FormularioNota => ({
+  nome: "Carlos Eduardo Lima", cpf: "418.329.760-50", data: "12/11/2026", valor: "350,00", forma: "Pix",
+  numero: "457", recebimento: "", situacao: "", descricao: "", ...extra });
 const HOJE = new Date(2026, 10, 26);
 
 describe("arquivo da nota", () => {
@@ -45,7 +45,8 @@ describe("arquivo da nota", () => {
     expect(n!.extraida).toMatchObject({ nome: "Carlos Eduardo Lima", cpf: "418.329.760-50", data: "2026-11-12",
       valorCentavos: 35000, numero: "457", cnpjPrestador: "11222333000181", confira: {} });
     expect(formularioDaNota(n!.extraida)).toEqual({ nome: "Carlos Eduardo Lima", cpf: "418.329.760-50",
-      data: "12/11/2026", valor: "350,00", forma: "", numero: "457" });
+      data: "12/11/2026", valor: "350,00", forma: "", numero: "457", recebimento: "", situacao: "autorizada",
+      descricao: "Restauracao em resina - dente 26" });
   });
 
   it("lote com duas notas: uma impressão digital para cada", async () => {
@@ -83,7 +84,9 @@ describe("conferência", () => {
   it("campos certos viram a nota a gravar", () => {
     expect(validarFormulario(form({ numero: "000457", nome: "  Carlos   Lima " }), HOJE)).toEqual({ erros: {},
       campos: { nome: "Carlos Lima", cpf: "418.329.760-50", data: "2026-11-12", valorCentavos: 35000,
-        formaPagamento: "Pix", numero: "457" } });
+        formaPagamento: "Pix", numero: "457", recebimento: null, situacao: null, descricao: null } });
+    expect(validarFormulario(form({ recebimento: "a-receber", situacao: "processando", descricao: " Canal  36 " }), HOJE)
+      .campos).toMatchObject({ recebimento: "a-receber", situacao: "processando", descricao: "Canal 36" });
     expect(validarFormulario(form({ cpf: "45287196000185", nome: "", numero: "" }), HOJE).campos)
       .toMatchObject({ cpf: "45.287.196/0001-85", nome: null, numero: null });
     expect(validarFormulario(form({ cpf: "" }), HOJE).campos?.cpf).toBeNull(); // nota sem CPF é aceita

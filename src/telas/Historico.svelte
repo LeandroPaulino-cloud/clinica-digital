@@ -38,7 +38,8 @@
   // corrigir / excluir / desfazer
   let dialogoEditar: HTMLDialogElement | undefined = $state();
   let editando = $state.raw<Nota | null>(null);
-  let form = $state<FormularioNota>({ nome: "", cpf: "", data: "", valor: "", forma: "", numero: "" });
+  let form = $state<FormularioNota>({ nome: "", cpf: "", data: "", valor: "", forma: "", numero: "", recebimento: "",
+    situacao: "", descricao: "" });
   let tentou = $state(false);
   let erroEditar = $state("");
   let confirmarExcluir: Confirmar | undefined = $state();
@@ -121,7 +122,8 @@
     }
     try {
       await clinica.atualizarNota(editando.id!, { nome: campos.nome, cpf: campos.cpf, data: campos.data,
-        valorCentavos: campos.valorCentavos, formaPagamento: campos.formaPagamento, numeroNota: campos.numero });
+        valorCentavos: campos.valorCentavos, formaPagamento: campos.formaPagamento, numeroNota: campos.numero,
+        recebimento: campos.recebimento, situacao: campos.situacao, descricao: campos.descricao });
       dialogoEditar?.close();
       avisar(campos.data.slice(0, 7) === mes ? "Nota corrigida." : `Nota corrigida. Ela passou para ${
         nomeDoMes(campos.data.slice(0, 7))}.`, "sucesso");

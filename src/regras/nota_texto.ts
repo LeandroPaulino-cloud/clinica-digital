@@ -10,6 +10,7 @@
  * Nada aqui grava: a pessoa sempre confere a nota antes.
  */
 
+import type { Recebimento, SituacaoNota } from "../dados/db";
 import { type Linha, type Trecho, textoDasLinhas } from "./linhas";
 import { cnpjsNoTexto, datas, formaPagamentoNoTexto, pareceNotaFiscal, primeiroCpf, valorPrincipal } from "./regras_texto";
 import {
@@ -54,6 +55,10 @@ export interface NotaExtraida {
   cancelada: boolean;
   /** Tem cara de nota fiscal (DANFSe, NFS-e, quadro do tomador...). */
   pareceNota: boolean;
+  /** Da lista de notas do sistema da clínica (ou deduzido: um DANFSe é de nota autorizada, salvo se cancelada). */
+  recebimento?: Recebimento | null;
+  situacao?: SituacaoNota | null;
+  descricao?: string | null;
 }
 
 export const POUCO_NITIDO = "A leitura deste campo ficou pouco nítida. Confira com a nota.";
@@ -413,5 +418,6 @@ export function extrairNota(linhas: Linha[], cnpjsEmpresas: string[] = []): Nota
     nome, cpf, data, valorCentavos, formaPagamento: forma, numero, cnpjPrestador, cnpjs, confira,
     cancelada: /\bcancelad[ao]\b/.test(k),
     pareceNota: temTomador || /\bdanfse\b|documento auxiliar da nfs e/.test(k) || pareceNotaFiscal(texto),
+    situacao: /\bcancelad[ao]\b/.test(k) ? "cancelada" : /\bdanfse\b|documento auxiliar da nfs e/.test(k) ? "autorizada" : null,
   };
 }

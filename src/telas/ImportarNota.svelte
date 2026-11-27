@@ -49,7 +49,8 @@
   let totalArquivos = $state(0);
   let erro = $state("");
   let erroGravar = $state("");
-  let form = $state<FormularioNota>({ nome: "", cpf: "", data: "", valor: "", forma: "", numero: "" });
+  let form = $state<FormularioNota>({ nome: "", cpf: "", data: "", valor: "", forma: "", numero: "", recebimento: "",
+    situacao: "", descricao: "" });
   let confira = $state<Partial<Record<CampoNota, string>>>({});
   let tocados = $state<Partial<Record<CampoNota, boolean>>>({});
   let tentou = $state(false);

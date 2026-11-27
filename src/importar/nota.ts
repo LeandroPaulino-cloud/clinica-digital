@@ -8,11 +8,12 @@
  */
 
 import type { Clinica } from "../dados/clinica";
-import type { Empresa, Nota } from "../dados/db";
+import type { Empresa, Nota, Recebimento, SituacaoNota } from "../dados/db";
 import { lerPdf, MAX_PAGINAS } from "../leitura/pdf";
 import { prepararImagem } from "../ocr/imagem";
 import { lerImagemComPosicao } from "../ocr/ocr";
 import type { Linha } from "../regras/linhas";
+import { extrairListaDeNotas, type NotaDaLista } from "../regras/lista_notas";
 import { decodificarXml, lerNfsesXml, type NfseLida } from "../regras/nfse_xml";
 import { avisoLiquido, type CampoNota, extrairNota, type FormaPagamento, FORMAS_PAGAMENTO, type NotaExtraida }
   from "../regras/nota_texto";
@@ -62,6 +63,8 @@ export interface NotaParaConferir {
   confiancaOcr: number | null;
   /** Quando um arquivo tem várias notas: "nota 2 de 3 deste arquivo". */
   parte: { numero: number; total: number } | null;
+  /** Notas do mesmo print da lista do sistema: são conferidas juntas, numa tabela (a impressão digital do arquivo). */
+  grupo: string | null;
   avisos: string[];
 }
 
@@ -88,8 +91,30 @@ function notaDoXml(nf: NfseLida): NotaExtraida {
     nome: nf.nomeTomador ? normalizarNome(nf.nomeTomador) : null, cpf, data: nf.dataEmissao ?? nf.competencia,
     valorCentavos: nf.valorCentavos === null ? null : Math.abs(nf.valorCentavos), formaPagamento: null,
     numero: nf.numero, cnpjPrestador: nf.cnpjPrestador, cnpjs: nf.cnpjPrestador ? [nf.cnpjPrestador] : [], confira,
-    cancelada: nf.cancelada, pareceNota: true,
+    cancelada: nf.cancelada, pareceNota: true, situacao: nf.cancelada ? "cancelada" : "autorizada",
+    descricao: nf.descricao,
   };
+}
+
+function notaDaLista(n: NotaDaLista): NotaExtraida {
+  return {
+    nome: n.nome, cpf: null, data: n.data, valorCentavos: n.valorCentavos, formaPagamento: n.formaPagamento,
+    numero: null, cnpjPrestador: null, cnpjs: [], confira: n.confira, cancelada: n.situacao === "cancelada",
+    pareceNota: true, recebimento: n.recebimento, situacao: n.situacao, descricao: n.descricao,
+  };
+}
+
+/** Recorta a faixa de uma linha da imagem (coordenadas da imagem lida, ampliada `escala` vezes). */
+async function recortar(fonte: Blob | HTMLCanvasElement, y0: number, y1: number, escala: number): Promise<Blob> {
+  const bitmap = fonte instanceof Blob ? await createImageBitmap(fonte) : fonte;
+  const topo = Math.max(0, Math.floor(y0 / escala));
+  const altura = Math.max(1, Math.min(bitmap.height, Math.ceil(y1 / escala)) - topo);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = altura;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, topo, bitmap.width, altura, 0, 0, bitmap.width, altura);
+  if (bitmap instanceof ImageBitmap) bitmap.close();
+  return paraBlob(canvas);
 }
 
 const paraBlob = (canvas: HTMLCanvasElement) => new Promise<Blob>((ok, falhou) =>
@@ -117,8 +142,13 @@ export async function lerArquivoDeNota(arquivo: Blob, nome: string, cnpjsEmpresa
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   const hash = await impressaoDigital(bytes);
   const nova = (extraida: NotaExtraida, extras: Partial<NotaParaConferir> = {}): NotaParaConferir => ({
-    tipo, arquivo: nome, hash, imagens: [], extraida, confiancaOcr: null, parte: null, avisos: [], ...extras,
+    tipo, arquivo: nome, hash, imagens: [], extraida, confiancaOcr: null, parte: null, grupo: null, avisos: [], ...extras,
   });
+  /** Notas de um print (ou página) da lista do sistema: uma por linha, cada uma com o recorte da sua linha. */
+  const daLista = async (lista: NotaDaLista[], fonte: Blob | HTMLCanvasElement, escala: number, inicio = 0,
+    total = lista.length) => Promise.all(lista.map(async (n, i) => nova(notaDaLista(n), {
+    hash: `${hash}:${inicio + i + 1}`, imagens: [await recortar(fonte, n.y0, n.y1, escala)], confiancaOcr: n.confianca,
+    parte: { numero: inicio + i + 1, total }, grupo: hash })));
 
   if (tipo === "xml") {
     const notas = lerNfsesXml(decodificarXml(bytes));
@@ -130,6 +160,8 @@ export async function lerArquivoDeNota(arquivo: Blob, nome: string, cnpjsEmpresa
   if (tipo === "print") {
     const imagem = await prepararImagem(arquivo);
     const lido = await lerImagemComPosicao(imagem, aoProgredir);
+    const lista = extrairListaDeNotas(lido.linhas);
+    if (lista?.length) return daLista(lista, arquivo, imagem.escala);
     return [nova(extrairNota(lido.linhas, cnpjsEmpresas), { imagens: [arquivo], confiancaOcr: Math.round(lido.confianca) })];
   }
 
@@ -145,8 +177,12 @@ export async function lerArquivoDeNota(arquivo: Blob, nome: string, cnpjsEmpresa
     let linhas = p.linhas;
     if (!linhas.length) {
       const base = lidas;
-      const lido = await lerImagemComPosicao(await prepararImagem(p.canvas),
-        (f) => aoProgredir?.(0.3 + 0.7 * ((base + f) / digitalizadas)));
+      const preparada = await prepararImagem(p.canvas);
+      const lido = await lerImagemComPosicao(preparada, (f) => aoProgredir?.(0.3 + 0.7 * ((base + f) / digitalizadas)));
+      // a página lida pelo OCR está ampliada: volta para a escala da página desenhada
+      lido.linhas = lido.linhas.map((l) => ({ ...l, y0: l.y0 / preparada.escala, y1: l.y1 / preparada.escala,
+        altura: l.altura / preparada.escala, trechos: l.trechos.map((t) => ({ ...t, x0: t.x0 / preparada.escala,
+          x1: t.x1 / preparada.escala })) }));
       linhas = lido.linhas;
       confiancas.push(lido.confianca);
       lidas++;
@@ -157,6 +193,17 @@ export async function lerArquivoDeNota(arquivo: Blob, nome: string, cnpjsEmpresa
   if (digitalizadas) avisos.push("Este PDF é uma imagem (digitalizado): os campos foram lidos da imagem. Confira com atenção.");
   const imagens = await Promise.all(pdf.paginas.map((p) => paraBlob(p.canvas)));
   const confiancaOcr = confiancas.length ? Math.round(Math.min(...confiancas)) : null;
+
+  // PDF da lista de notas do sistema: uma nota por linha, em todas as páginas
+  const listas = paginas.map((p) => extrairListaDeNotas(p.linhas));
+  if (listas.some((l) => l?.length)) {
+    const total = listas.reduce((s, l) => s + (l?.length ?? 0), 0);
+    const notas: NotaParaConferir[] = [];
+    for (const [i, lista] of listas.entries()) {
+      if (lista?.length) notas.push(...await daLista(lista, pdf.paginas[i]!.canvas, 1, notas.length, total));
+    }
+    return notas;
+  }
 
   // várias páginas, cada uma com uma nota completa (número e valor diferentes): uma nota por página
   const porPagina = paginas.map((p) => extrairNota(p.linhas, cnpjsEmpresas));
@@ -198,6 +245,9 @@ export interface FormularioNota {
   valor: string;
   forma: FormaPagamento | "";
   numero: string;
+  recebimento: Recebimento | "";
+  situacao: SituacaoNota | "";
+  descricao: string;
 }
 
 export interface CamposNota {
@@ -207,24 +257,27 @@ export interface CamposNota {
   valorCentavos: number;
   formaPagamento: FormaPagamento;
   numero: string | null;
+  recebimento: Recebimento | null;
+  situacao: SituacaoNota | null;
+  descricao: string | null;
 }
 
 export function formularioDaNota(n: NotaExtraida): FormularioNota {
   return {
     nome: n.nome ?? "", cpf: n.cpf ?? "", data: n.data ? formatarData(n.data) : "",
     valor: n.valorCentavos !== null ? formatarValor(n.valorCentavos) : "", forma: n.formaPagamento ?? "",
-    numero: n.numero ?? "",
+    numero: n.numero ?? "", recebimento: n.recebimento ?? "", situacao: n.situacao ?? "", descricao: n.descricao ?? "",
   };
 }
 
 /** Formulário de correção de uma nota já gravada. Forma fora da lista (de versões antigas) fica para escolher. */
 export function formularioDaNotaGravada(n: Pick<Nota, "nome" | "cpf" | "data" | "valorCentavos" | "formaPagamento"
-  | "numeroNota">): FormularioNota {
+  | "numeroNota" | "recebimento" | "situacao" | "descricao">): FormularioNota {
   return {
     nome: n.nome ?? "", cpf: n.cpf ?? "", data: formatarData(n.data), valor: formatarValor(n.valorCentavos),
     forma: (FORMAS_PAGAMENTO as readonly string[]).includes(n.formaPagamento ?? "") ? n.formaPagamento as FormaPagamento
       : "",
-    numero: n.numeroNota ?? "",
+    numero: n.numeroNota ?? "", recebimento: n.recebimento ?? "", situacao: n.situacao ?? "", descricao: n.descricao ?? "",
   };
 }
 
@@ -260,6 +313,8 @@ export function validarFormulario(f: FormularioNota, hoje = new Date())
     campos: {
       nome: f.nome.replace(/\s+/g, " ").trim() || null, cpf, data: data!, valorCentavos: valor!,
       formaPagamento: f.forma as FormaPagamento, numero: /^\d+$/.test(numero) ? numero.replace(/^0+(?=\d)/, "") : numero || null,
+      recebimento: f.recebimento || null, situacao: f.situacao || null,
+      descricao: f.descricao.replace(/\s+/g, " ").trim() || null,
     },
     erros,
   };
@@ -270,6 +325,7 @@ export async function gravarNota(clinica: Clinica, empresaId: number, n: NotaPar
   : Promise<{ notaId: number; importacaoId: number }> {
   return clinica.gravarNotaImportada(empresaId, {
     nome: campos.nome, cpf: campos.cpf, data: campos.data, formaPagamento: campos.formaPagamento,
-    valorCentavos: campos.valorCentavos,
+    valorCentavos: campos.valorCentavos, recebimento: campos.recebimento, situacao: campos.situacao,
+    descricao: campos.descricao,
   }, { tipo: n.tipo, arquivo: n.arquivo, hash: n.hash, numeroNota: campos.numero, confiancaOcr: n.confiancaOcr });
 }

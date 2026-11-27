@@ -73,7 +73,10 @@ export interface Nota {
   importacaoId: number | null;
 }
 
-export type TipoImportacao = "ofx" | "print" | "pdf" | "xml";
+export type TipoImportacao = "ofx" | "xlsx" | "print" | "pdf" | "xml";
+
+/** Importações que trazem lançamentos do extrato do banco. */
+export const TIPOS_EXTRATO: readonly TipoImportacao[] = ["ofx", "xlsx"];
 
 /** Uma importação (um arquivo de extrato, um print ou um XML), para mostrar o histórico e poder desfazer. */
 export interface Importacao {
@@ -89,6 +92,9 @@ export interface Importacao {
   fim: string | null;
   novos: number;
   jaExistiam: number;
+  /** Chaves dos lançamentos que já existiam (para desfazer outra importação sem apagar o que também veio nesta).
+   *  Importações antigas não têm este campo. */
+  repetidas?: string[];
   criadoEm: string;
   desfeitaEm: string | null;
 }

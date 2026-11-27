@@ -8,7 +8,7 @@
 
 import { cnpjValido, formatarCnpj, soAlfanum } from "../regras/validacao";
 import { type BancoClinica, type Empresa, type Importacao, type LancamentoExtrato, type Nota, type OrigemNota,
-  type Posicao } from "./db";
+  type Posicao, TIPOS_EXTRATO } from "./db";
 import { calcularChavesDedup } from "./dedup";
 
 export const QUANTIDADE_EMPRESAS = 2;
@@ -28,6 +28,8 @@ export interface ResumoImportacao {
 }
 
 export interface OrigemExtrato {
+  /** Formato do arquivo (muda a chave que evita repetidos: a planilha não tem FITID). */
+  tipo?: "ofx" | "xlsx";
   banco?: string | null;
   conta?: string | null;
   arquivo?: string | null;
@@ -69,6 +71,15 @@ export function mensagemImportacao(novos: number, jaExistiam: number): string {
 export function cnpjFormatado(e: Empresa): string {
   return formatarCnpj(e.cnpj);
 }
+
+/** Compara código de banco ou número de conta sem pontuação nem zeros à esquerda ("0341" = "341",
+ *  "12345-6" = "123456"): o .ofx e a planilha do mesmo banco escrevem de jeitos diferentes. */
+export function mesmoNumero(a: string | null | undefined, b: string | null | undefined): boolean {
+  const n = (s: string | null | undefined) => (s ?? "").replace(/[^0-9a-z]/gi, "").replace(/^0+/, "").toUpperCase();
+  return n(a) === n(b);
+}
+
+const ehExtrato = (i: Importacao) => TIPOS_EXTRATO.includes(i.tipo);
 
 export class Clinica {
   private ouvintes: OuvinteGravacao[] = [];
@@ -154,20 +165,22 @@ export class Clinica {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(l.data ?? "")) throw new DadosInvalidos(`Data inválida no extrato: ${l.data}`);
       if (!Number.isInteger(l.valorCentavos)) throw new DadosInvalidos("Valor inválido no extrato.");
     }
-    const chaves = await calcularChavesDedup(lancamentos, origem.banco, origem.conta);
+    const tipo = origem.tipo ?? "ofx";
+    const chaves = await calcularChavesDedup(lancamentos, origem.banco, origem.conta, tipo === "xlsx" ? "planilha" : "ofx");
     let novos = 0;
     let importacaoId = 0;
+    const repetidas: string[] = [];
     await this.db.transaction("rw", this.db.extrato, this.db.importacoes, async () => {
       const t = agora();
       importacaoId = await this.db.importacoes.add({
-        empresaId, tipo: "ofx", arquivo: origem.arquivo ?? null, hashArquivo: origem.hash ?? null,
+        empresaId, tipo, arquivo: origem.arquivo ?? null, hashArquivo: origem.hash ?? null,
         banco: origem.banco ?? null, conta: origem.conta ?? null, inicio: origem.inicio ?? null, fim: origem.fim ?? null,
         novos: 0, jaExistiam: 0, criadoEm: t, desfeitaEm: null,
       });
       for (const [posicao, l] of lancamentos.entries()) {
         const chaveDedup = chaves[posicao]!;
         const existe = await this.db.extrato.where("[empresaId+chaveDedup]").equals([empresaId, chaveDedup]).count();
-        if (existe) continue;
+        if (existe) { repetidas.push(chaveDedup); continue; }
         const registro: LancamentoExtrato = {
           empresaId, competencia: l.data.slice(0, 7), data: l.data, descricao: l.descricao ?? null,
           valorCentavos: l.valorCentavos, tipo: l.tipo ?? null, fitid: l.fitid ?? null,
@@ -177,7 +190,7 @@ export class Clinica {
         await this.db.extrato.add(registro);
         novos++;
       }
-      await this.db.importacoes.update(importacaoId, { novos, jaExistiam: lancamentos.length - novos });
+      await this.db.importacoes.update(importacaoId, { novos, jaExistiam: lancamentos.length - novos, repetidas });
     });
     const jaExistiam = lancamentos.length - novos;
     if (novos) this.avisarGravacao([empresaId]);
@@ -185,14 +198,45 @@ export class Clinica {
   }
 
   // ------------------------------------------------------------------ importações
-  /** Outra empresa que já recebeu lançamentos desta conta bancária (proteção contra importar na empresa errada). */
+  /** Outra empresa que já recebeu lançamentos desta conta bancária (proteção contra importar na empresa errada).
+   *  Se um dos lados não informa o banco, compara só a conta. */
   async empresaQueUsaConta(empresaId: number, banco: string | null, conta: string | null): Promise<Empresa | null> {
     if (!conta) return null;
     const outra = await this.db.importacoes
-      .filter((i) => i.tipo === "ofx" && !i.desfeitaEm && i.novos > 0 && i.empresaId !== empresaId
-        && i.conta === conta && (i.banco ?? null) === (banco ?? null))
+      .filter((i) => ehExtrato(i) && !i.desfeitaEm && i.novos > 0 && i.empresaId !== empresaId
+        && !!i.conta && mesmoNumero(i.conta, conta) && (!banco || !i.banco || mesmoNumero(i.banco, banco)))
       .first();
     return outra ? ((await this.db.empresas.get(outra.empresaId)) ?? null) : null;
+  }
+
+  /**
+   * Quantos lançamentos do arquivo têm a mesma data e o mesmo valor de lançamentos que JÁ ESTÃO na empresa, mas com
+   * outra chave (vieram de outro arquivo: o mesmo extrato em outro formato, .ofx e .xlsx, não é reconhecido como
+   * repetido). Serve só para avisar antes de importar. Contas diferentes conhecidas não contam.
+   */
+  async lancamentosParecidos(empresaId: number, itens: { data: string; valorCentavos: number; chaveDedup: string }[],
+    banco: string | null, conta: string | null): Promise<number> {
+    if (!itens.length) return 0;
+    const doArquivo = new Set(itens.map((i) => i.chaveDedup));
+    const jaEstao = new Set<string>();
+    const disponiveis = new Map<string, number>();
+    for (const mes of new Set(itens.map((i) => i.data.slice(0, 7)))) {
+      await this.db.extrato.where("[empresaId+competencia]").equals([empresaId, mes]).each((l) => {
+        if (doArquivo.has(l.chaveDedup)) { jaEstao.add(l.chaveDedup); return; }
+        if (conta && l.conta && !mesmoNumero(conta, l.conta)) return;
+        if (banco && l.banco && !mesmoNumero(banco, l.banco)) return;
+        const k = `${l.data}|${l.valorCentavos}`;
+        disponiveis.set(k, (disponiveis.get(k) ?? 0) + 1);
+      });
+    }
+    let parecidos = 0;
+    for (const i of itens) {
+      if (jaEstao.has(i.chaveDedup)) continue;
+      const k = `${i.data}|${i.valorCentavos}`;
+      const q = disponiveis.get(k) ?? 0;
+      if (q > 0) { parecidos++; disponiveis.set(k, q - 1); }
+    }
+    return parecidos;
   }
 
   /** Importações anteriores deste mesmo arquivo (mesma impressão digital). */
@@ -208,9 +252,9 @@ export class Clinica {
   /**
    * Desfaz uma importação: apaga os lançamentos e notas que vieram dela e marca a importação como desfeita.
    *
-   * Cuidado com extratos que se sobrepõem: se depois foi importado outro extrato da MESMA conta cujo período
-   * cobre a data de um lançamento, esse lançamento também estava no outro arquivo (lá ele foi contado como
-   * "já existia"). Então ele não é apagado: passa a pertencer à importação posterior.
+   * Cuidado com extratos que se sobrepõem: se um lançamento também veio num extrato importado DEPOIS (lá ele foi
+   * contado como "já existia"), ele não é apagado: passa a pertencer à importação posterior. Cada importação guarda
+   * as chaves que já existiam; nas antigas, sem essa lista, vale o período coberto pelo extrato da mesma conta.
    */
   async desfazerImportacao(importacaoId: number): Promise<{ lancamentos: number; mantidos: number; notas: number }> {
     const imp = await this.db.importacoes.get(importacaoId);
@@ -219,10 +263,14 @@ export class Clinica {
     let lancamentos = 0, mantidos = 0, notas = 0;
     await this.db.transaction("rw", this.db.extrato, this.db.notas, this.db.importacoes, async () => {
       const posteriores = (await this.db.importacoes.where("empresaId").equals(imp.empresaId).toArray())
-        .filter((i) => i.id! > importacaoId && !i.desfeitaEm && i.tipo === "ofx" && i.conta === imp.conta
-          && (i.banco ?? null) === (imp.banco ?? null) && i.inicio && i.fim);
+        .filter((i) => i.id! > importacaoId && !i.desfeitaEm && ehExtrato(i))
+        .map((i) => ({ i, repetidas: i.repetidas ? new Set(i.repetidas) : null }));
+      const tambemVeioEm = (l: LancamentoExtrato) => posteriores.find(({ i, repetidas }) => repetidas
+        ? repetidas.has(l.chaveDedup)
+        : i.tipo === "ofx" && i.conta === imp.conta && (i.banco ?? null) === (imp.banco ?? null)
+          && !!i.inicio && !!i.fim && i.inicio <= l.data && l.data <= i.fim)?.i;
       for (const l of await this.db.extrato.where("importacaoId").equals(importacaoId).toArray()) {
-        const cobre = posteriores.find((i) => i.inicio! <= l.data && l.data <= i.fim!);
+        const cobre = tambemVeioEm(l);
         if (cobre) {
           await this.db.extrato.update(l.id!, { importacaoId: cobre.id! });
           mantidos++;

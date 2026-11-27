@@ -18,6 +18,7 @@
     "validar-planilhas": "vitest run tests/planilhas.test.ts"
   },
   "dependencies": {
+    "@lucide/svelte": "1.81.0",
     "@tesseract.js-data/por": "1.0.0",
     "dexie": "4.4.7",
     "exceljs": "4.4.0",

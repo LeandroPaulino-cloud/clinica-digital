@@ -13,9 +13,9 @@ import { calcularChavesDedup } from "./dedup";
 
 export const QUANTIDADE_EMPRESAS = 2;
 
-// Cor da faixa do topo de cada empresa (texto branco, contraste >= 7:1; azul x laranja-escuro
-// se distingue mesmo com daltonismo). Nome e CNPJ sempre aparecem escritos.
-export const CORES_EMPRESA: Record<Posicao, string> = { 1: "#0B4A85", 2: "#8A3B00" };
+// Cor de identificação de cada empresa (o ponto ao lado do nome e a linha fina no topo da página). Verde-azulado e
+// laranja: diferentes da cor de destaque do app e fáceis de distinguir; o nome e o CNPJ sempre aparecem escritos.
+export const CORES_EMPRESA: Record<Posicao, string> = { 1: "#0f9d8a", 2: "#e0731d" };
 
 export class DadosInvalidos extends Error {}
 

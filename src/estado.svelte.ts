@@ -29,6 +29,10 @@ export const app = $state({
   erro: "",
   /** Mês escolhido no painel (AAAA-MM); o histórico e a exportação começam nele. */
   mes: null as string | null,
+  /** Mês que o histórico abre já detalhado (o botão "Ver em detalhes" do painel); null abre a lista. */
+  mesDetalhe: null as string | null,
+  /** Aumenta a cada navegação: a tela é montada de novo (clicar no menu volta ao começo da tela). */
+  visita: 0,
   /** Aumenta a cada gravação de dados: as telas usam para recarregar resumos e listas. */
   versaoDados: 0,
 });
@@ -83,5 +87,6 @@ export async function trocarEmpresa(empresa: Empresa): Promise<void> {
 
 export function irPara(tela: Tela): void {
   app.tela = tela;
+  app.visita++;
   window.scrollTo({ top: 0 });
 }

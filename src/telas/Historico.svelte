@@ -21,7 +21,7 @@
     pdf: "PDF de nota", xml: "XML de nota" };
   const ORIGENS: Record<Nota["origem"], string> = { print: "Print", pdf: "PDF", xml: "XML", manual: "Digitada" };
 
-  let mes = $state<string | null>(app.mes);
+  let mes = $state<string | null>(app.mesDetalhe);
   let resumos = $state.raw<Map<string, ResumoMes>>(new Map());
   let lancamentos = $state.raw<LancamentoExtrato[]>([]);
   let notas = $state.raw<Nota[]>([]);

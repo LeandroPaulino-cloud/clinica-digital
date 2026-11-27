@@ -22,3 +22,19 @@ export async function clinicaConfigurada(): Promise<Clinica> {
 export function lanc(dia: number, valorCentavos: number, descricao: string, fitid?: string) {
   return { data: `2026-11-${String(dia).padStart(2, "0")}`, valorCentavos, descricao, fitid: fitid ?? null };
 }
+
+/** Dia de novembro de 2026 como data do Excel (sem fuso, como o ExcelJS grava). */
+export function dia(d: number): Date {
+  return new Date(Date.UTC(2026, 10, d));
+}
+
+/** Monta um .xlsx de verdade (ExcelJS) a partir de abas com linhas de células. */
+export async function criarXlsx(abas: { nome: string; linhas: (string | number | Date | null)[][] }[]): Promise<Uint8Array> {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  for (const aba of abas) {
+    const ws = wb.addWorksheet(aba.nome);
+    aba.linhas.forEach((linha, i) => linha.forEach((v, j) => { if (v !== null) ws.getCell(i + 1, j + 1).value = v; }));
+  }
+  return new Uint8Array(await wb.xlsx.writeBuffer());
+}

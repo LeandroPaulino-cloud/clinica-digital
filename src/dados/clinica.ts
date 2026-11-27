@@ -400,4 +400,98 @@ export class Clinica {
     return { competencia, entradasCentavos: entradas, saidasCentavos: saidas, saldoCentavos: entradas + saidas,
       lancamentos, notas, totalNotasCentavos: totalNotas };
   }
+
+  /** O resumo de todos os meses da empresa, numa passada só (para o gráfico e o histórico). */
+  async resumosPorMes(empresaId: number): Promise<Map<string, ResumoMes>> {
+    const meses = new Map<string, ResumoMes>();
+    const doMes = (competencia: string) => {
+      let r = meses.get(competencia);
+      if (!r) {
+        r = { competencia, entradasCentavos: 0, saidasCentavos: 0, saldoCentavos: 0, lancamentos: 0, notas: 0,
+          totalNotasCentavos: 0 };
+        meses.set(competencia, r);
+      }
+      return r;
+    };
+    await this.db.extrato.where("empresaId").equals(empresaId).each((l) => {
+      const r = doMes(l.competencia);
+      r.lancamentos++;
+      if (l.valorCentavos > 0) r.entradasCentavos += l.valorCentavos; else r.saidasCentavos += l.valorCentavos;
+      r.saldoCentavos += l.valorCentavos;
+    });
+    await this.db.notas.where("empresaId").equals(empresaId).each((n) => {
+      const r = doMes(n.competencia);
+      r.notas++;
+      r.totalNotasCentavos += n.valorCentavos;
+    });
+    return meses;
+  }
+
+  async lancamentosDoMes(empresaId: number, competencia: string): Promise<LancamentoExtrato[]> {
+    return (await this.db.extrato.where("[empresaId+competencia]").equals([empresaId, competencia]).toArray())
+      .sort((a, b) => a.data.localeCompare(b.data) || (a.importacaoId ?? 0) - (b.importacaoId ?? 0)
+        || a.posicaoNoArquivo - b.posicaoNoArquivo);
+  }
+
+  async notasDoMes(empresaId: number, competencia: string): Promise<Nota[]> {
+    return (await this.db.notas.where("[empresaId+competencia]").equals([empresaId, competencia]).toArray())
+      .sort((a, b) => a.data.localeCompare(b.data) || (a.id ?? 0) - (b.id ?? 0));
+  }
+
+  /** As importações que trouxeram lançamentos ou notas deste mês (as que ainda não foram desfeitas). */
+  async importacoesDoMes(empresaId: number, competencia: string): Promise<Importacao[]> {
+    const ids = new Set<number>();
+    await this.db.extrato.where("[empresaId+competencia]").equals([empresaId, competencia])
+      .each((l) => { if (l.importacaoId) ids.add(l.importacaoId); });
+    await this.db.notas.where("[empresaId+competencia]").equals([empresaId, competencia])
+      .each((n) => { if (n.importacaoId) ids.add(n.importacaoId); });
+    const lista = (await this.db.importacoes.bulkGet([...ids])).filter((i): i is Importacao => !!i && !i.desfeitaEm);
+    return lista.sort((a, b) => b.criadoEm.localeCompare(a.criadoEm) || (b.id ?? 0) - (a.id ?? 0));
+  }
+
+  /** Quantos lançamentos e notas uma importação ainda tem (para avisar antes de desfazer). */
+  async tamanhoDaImportacao(importacaoId: number): Promise<{ lancamentos: number; notas: number }> {
+    return {
+      lancamentos: await this.db.extrato.where("importacaoId").equals(importacaoId).count(),
+      notas: await this.db.notas.where("importacaoId").equals(importacaoId).count(),
+    };
+  }
+
+  /** Corrige uma nota (o mês acompanha a data). */
+  async atualizarNota(id: number, nota: NovaNota & { numeroNota?: string | null }): Promise<void> {
+    const atual = await this.db.notas.get(id);
+    if (!atual) throw new DadosInvalidos("Nota não encontrada.");
+    const novo = this.registroNota(atual.empresaId, nota, atual.origem, {});
+    await this.db.notas.update(id, {
+      nome: novo.nome, cpf: novo.cpf, data: novo.data, competencia: novo.competencia,
+      formaPagamento: novo.formaPagamento, valorCentavos: novo.valorCentavos,
+      numeroNota: nota.numeroNota === undefined ? atual.numeroNota : nota.numeroNota, conferido: true,
+      atualizadoEm: agora(),
+    });
+    this.avisarGravacao([atual.empresaId]);
+  }
+
+  /** Exclui uma nota. Se ela era a única da importação, a importação fica marcada como desfeita. */
+  async excluirNota(id: number): Promise<void> {
+    const nota = await this.db.notas.get(id);
+    if (!nota) return;
+    await this.db.transaction("rw", this.db.notas, this.db.importacoes, async () => {
+      await this.db.notas.delete(id);
+      if (nota.importacaoId && !(await this.db.notas.where("importacaoId").equals(nota.importacaoId).count())) {
+        await this.db.importacoes.update(nota.importacaoId, { desfeitaEm: agora() });
+      }
+    });
+    this.avisarGravacao([nota.empresaId]);
+  }
+
+  /** Lançamentos e notas para exportar: todos, ou só os de um mês. */
+  async dadosParaExportar(empresaId: number, competencia: string | null)
+    : Promise<{ extrato: LancamentoExtrato[]; notas: Nota[] }> {
+    if (competencia) {
+      return { extrato: await this.lancamentosDoMes(empresaId, competencia),
+        notas: await this.notasDoMes(empresaId, competencia) };
+    }
+    return { extrato: await this.db.extrato.where("empresaId").equals(empresaId).toArray(),
+      notas: await this.db.notas.where("empresaId").equals(empresaId).toArray() };
+  }
 }

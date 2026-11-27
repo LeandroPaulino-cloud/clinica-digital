@@ -1,14 +1,14 @@
 # Clínica Digital
 
-Site instalável (PWA) que transforma extratos bancários (.ofx) e prints de notas fiscais em planilhas,
+Site instalável (PWA) que transforma extratos bancários (.ofx ou planilha .xlsx) e prints de notas fiscais em planilhas,
 separadas por empresa (CNPJ) e por mês. Roda inteiro no navegador **Microsoft Edge ou Google Chrome** do computador.
 
 **Privacidade (LGPD):** nenhum dado sai do computador. Não há servidor, propaganda, analytics nem telemetria.
 Todos os arquivos do app (inclusive o leitor de imagens e o modelo de português) vêm do próprio site, e uma
 política de segurança (CSP) faz o navegador bloquear qualquer envio para outro endereço.
 
-> Estado atual (versão 0.3): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
-> internet e **importar extrato (.ofx)** com prévia, "X novos, Y já existiam", proteção contra empresa errada e
+> Estado atual (versão 0.3.1): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
+> internet e **importar extrato (.ofx ou planilha .xlsx do banco)** com prévia, "X novos, Y já existiam", proteção contra empresa errada e
 > desfazer. Próximas entregas: importar print/PDF/XML de nota, dashboard com dados, histórico por mês e
 > exportação .xlsx/.ods.
 
@@ -49,7 +49,7 @@ Publicação: cada envio para a branch `main` roda os testes e publica no GitHub
 
 Estrutura:
 
-- `src/regras/`: validações portadas do Python (CPF, CNPJ, datas, valores, texto de notas, XML de NFS-e) e leitor de OFX.
+- `src/regras/`: validações portadas do Python (CPF, CNPJ, datas, valores, texto de notas, XML de NFS-e) e leitores de extrato (OFX e planilha .xlsx).
 - `src/importar/`: importação em duas etapas (preparar e conferir, depois gravar).
 - `src/dados/`: banco IndexedDB (Dexie), deduplicação do extrato e formato do backup.
 - `src/pasta/`: pasta de trabalho (File System Access API), planilhas .xlsx (ExcelJS) e sincronização.

@@ -73,8 +73,8 @@ test("importar extrato: prévia, planilha, repetidos, desfazer e empresa errada"
 
     // o resumo do mês na tela inicial mostra os valores
     await menu(pagina, "Painel");
-    await expect(pagina.locator(".indicador").filter({ hasText: "Entradas no extrato" })).toContainText("R$ 1.550,00");
-    await expect(pagina.locator(".indicador").filter({ hasText: "Saldo do mês" })).toContainText("R$ 1.360,10");
+    await expect(pagina.locator('[data-indicador="resultado"]')).toContainText("R$ 1.360,10");
+    await expect(pagina.locator('[data-indicador="resultado"]')).toContainText("Margem de 88% sobre as entradas");
 
     // ---------------------------------------------------------------- proteção: mesma conta na outra empresa
     await pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ/ }).click();

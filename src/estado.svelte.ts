@@ -7,6 +7,7 @@ import { Clinica } from "./dados/clinica";
 import { BancoClinica, type Empresa } from "./dados/db";
 import { estadoDaPasta, pastaGuardada, PREF_TIPO_PASTA, type EstadoPasta, type TipoPasta } from "./pasta/pasta";
 import { Sincronizador, type EstadoSinc } from "./pasta/sincronizar";
+import type { Periodo } from "./regras/painel";
 import { armazenamentoPersistente } from "./plataforma/armazenamento";
 import { verificarNavegador, type InfoNavegador } from "./plataforma/navegador";
 
@@ -31,6 +32,10 @@ export const app = $state({
   mes: null as string | null,
   /** Mês que o histórico abre já detalhado (o botão "Ver em detalhes" do painel); null abre a lista. */
   mesDetalhe: null as string | null,
+  /** Período do painel: 1, 3, 6 ou 12 meses terminando no mês escolhido. */
+  periodo: 1 as Periodo,
+  /** Painel com as duas empresas somadas (as outras telas continuam na empresa ativa). */
+  juntas: false,
   /** Aumenta a cada navegação: a tela é montada de novo (clicar no menu volta ao começo da tela). */
   visita: 0,
   /** Aumenta a cada gravação de dados: as telas usam para recarregar resumos e listas. */

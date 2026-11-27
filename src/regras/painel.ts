@@ -213,19 +213,24 @@ export function indicadores(dados: DadosPainel, fim: string, periodo: Periodo): 
   const meses = mesesDoPeriodo(fim, periodo);
   const agora = numerosDoPeriodo(dados, meses);
   const antes = numerosDoPeriodo(dados, mesesDoPeriodo(somarMeses(fim, -periodo), periodo));
-  // 1 mês: compara com o mês anterior e com a média dos 3 anteriores; período maior: com o período anterior
-  const alvo1: Alvo = periodo === 1
-    ? { com: `em relação a ${nomeMes(somarMeses(fim, -1))}`, sem: `sem dados de ${nomeMes(somarMeses(fim, -1))}` }
-    : { com: `em relação aos ${periodo} meses anteriores`, sem: `sem dados dos ${periodo} meses anteriores` };
-  const alvoMedia: Alvo = { com: "em relação à média de 3 meses", sem: "" };
+  // 1 mês: compara com o mês anterior e com a média dos 3 anteriores; período maior: com o período anterior, desde que
+  // ele tenha dados em tantos meses quanto o atual (senão a comparação engana: "+600%" só porque faltam meses antes)
+  const nome1 = nomeMes(somarMeses(fim, -1));
+  const alvo = (mesesAntes: number): Alvo => (periodo === 1
+    ? { com: `vs. ${nome1}`, sem: `sem dados de ${nome1}` }
+    : { com: `vs. ${periodo} meses anteriores`, sem: mesesAntes ? `dados incompletos nos ${periodo} meses anteriores`
+      : `sem dados dos ${periodo} meses anteriores` });
+  const alvoMedia: Alvo = { com: "vs. média de 3 meses", sem: "" };
   const tres = periodo === 1 ? ultimosMeses(somarMeses(fim, -1), 3).map((m) => numerosDoPeriodo(dados, [m])) : [];
 
   const temNotas = (n: Numeros) => n.notas > 0;
   const temExtrato = (n: Numeros) => n.mesesComExtrato.length > 0;
-  const lista = (atual: number | null, anterior: number | null, daMedia: (n: Numeros) => number | null,
-    opcoes: { pontos?: boolean } = {}) => {
+  const notasOk = antes.mesesComNotas.length >= Math.max(1, agora.mesesComNotas.length);
+  const extratoOk = antes.mesesComExtrato.length >= Math.max(1, agora.mesesComExtrato.length);
+  const lista = (atual: number | null, anterior: number | null, mesesAntes: number,
+    daMedia: (n: Numeros) => number | null, opcoes: { pontos?: boolean } = {}) => {
     const c: Comparacao[] = [];
-    const a = comparar(atual, anterior, alvo1, opcoes);
+    const a = comparar(atual, anterior, alvo(mesesAntes), opcoes);
     if (a) c.push(a);
     if (periodo === 1 && a?.texto) {
       const m = comparar(atual, media(tres.map(daMedia)), alvoMedia, opcoes);
@@ -233,13 +238,13 @@ export function indicadores(dados: DadosPainel, fim: string, periodo: Periodo): 
     }
     return c;
   };
-  const porMes = (centavos: number, n: number) => (n > 1 ? ` · média de ${formatarDinheiro(Math.round(centavos / n))} por mês` : "");
+  const porMes = (centavos: number, n: number) => (n > 1 ? ` · ${formatarDinheiro(Math.round(centavos / n))} por mês` : "");
 
   const faturamento: Indicador = {
     id: "faturamento", rotulo: "Faturamento (notas)", valor: formatarDinheiro(agora.faturamento),
     detalhe: `${agora.notas} ${agora.notas === 1 ? "nota" : "notas"}${porMes(agora.faturamento, agora.mesesComNotas.length)}`,
-    comparacoes: temNotas(agora) ? lista(agora.faturamento, temNotas(antes) ? antes.faturamento : null,
-      (n) => (temNotas(n) ? n.faturamento : null)) : [],
+    comparacoes: temNotas(agora) ? lista(agora.faturamento, notasOk ? antes.faturamento : null,
+      antes.mesesComNotas.length, (n) => (temNotas(n) ? n.faturamento : null)) : [],
   };
 
   const total = agora.recebido + agora.aReceber + agora.semInformacao;
@@ -259,21 +264,21 @@ export function indicadores(dados: DadosPainel, fim: string, periodo: Periodo): 
     detalhe: !temExtrato(agora) ? "Sem extrato no período"
       : agora.margem !== null ? `Margem de ${agora.margem < 0 ? "-" : ""}${porcento(agora.margem)} sobre as entradas`
         : "Sem entradas no período",
-    comparacoes: temExtrato(agora) ? lista(agora.resultado, temExtrato(antes) ? antes.resultado : null,
-      (n) => (temExtrato(n) ? n.resultado : null)) : [],
+    comparacoes: temExtrato(agora) ? lista(agora.resultado, extratoOk ? antes.resultado : null,
+      antes.mesesComExtrato.length, (n) => (temExtrato(n) ? n.resultado : null)) : [],
   };
 
   const ticket: Indicador = {
     id: "ticket", rotulo: "Ticket médio", valor: agora.ticket !== null ? formatarDinheiro(agora.ticket) : "—",
     detalhe: "Faturamento por nota",
-    comparacoes: lista(agora.ticket, antes.ticket, (n) => n.ticket),
+    comparacoes: lista(agora.ticket, notasOk ? antes.ticket : null, antes.mesesComNotas.length, (n) => n.ticket),
   };
 
   const pacientes: Indicador = {
     id: "pacientes", rotulo: "Pacientes", valor: String(agora.pacientes),
     detalhe: agora.pacientes === 1 ? "Paciente diferente nas notas" : "Pacientes diferentes nas notas",
-    comparacoes: temNotas(agora) ? lista(agora.pacientes, temNotas(antes) ? antes.pacientes : null,
-      (n) => (temNotas(n) ? n.pacientes : null)) : [],
+    comparacoes: temNotas(agora) ? lista(agora.pacientes, notasOk ? antes.pacientes : null,
+      antes.mesesComNotas.length, (n) => (temNotas(n) ? n.pacientes : null)) : [],
   };
 
   return [faturamento, recebido, resultado, ticket, pacientes];
@@ -298,7 +303,10 @@ export function leituraRapida(dados: DadosPainel, fim: string, periodo: Periodo)
     const base = periodo === 1
       ? media(ultimosMeses(somarMeses(fim, -1), 3).map((m) => numerosDoPeriodo(dados, [m]))
         .map((n) => (n.notas ? n.faturamento : null)))
-      : (() => { const a = numerosDoPeriodo(dados, mesesDoPeriodo(somarMeses(fim, -periodo), periodo)); return a.notas ? a.faturamento : null; })();
+      : (() => {
+        const a = numerosDoPeriodo(dados, mesesDoPeriodo(somarMeses(fim, -periodo), periodo));
+        return a.notas && a.mesesComNotas.length >= agora.mesesComNotas.length ? a.faturamento : null;
+      })();
     const contra = periodo === 1 ? "da média dos 3 meses anteriores" : `dos ${periodo} meses anteriores`;
     let texto = `Faturamento de ${formatarDinheiro(agora.faturamento)} ${quando}`;
     let tom: Frase["tom"] = "info";

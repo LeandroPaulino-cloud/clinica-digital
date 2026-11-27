@@ -37,7 +37,9 @@
   });
 
   async function escolher(e: Empresa) {
-    if (e.id === app.ativa?.id) return;
+    const saiDasDuas = app.juntas;
+    app.juntas = false; // o painel volta a mostrar só a empresa escolhida
+    if (e.id === app.ativa?.id) { if (saiDasDuas) avisar(`Painel só de ${e.nome}`); return; }
     await trocarEmpresa(e);
     avisar(`Empresa ativa: ${e.nome}`);
   }

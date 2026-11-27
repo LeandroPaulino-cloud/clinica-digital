@@ -78,8 +78,8 @@ describe("indicadores", () => {
   it("um mês: compara com o mês anterior e com a média dos 3 anteriores (só meses com dados)", () => {
     const [fat, rec, res, ticket, pac] = indicadores(dados(), "2026-11", 1);
     expect(fat).toMatchObject({ valor: "R$ 1.800,00", detalhe: "3 notas", comparacoes: [
-      { texto: "+20%", tom: "bom", referencia: "em relação a outubro" },
-      { texto: "+38%", tom: "bom", referencia: "em relação à média de 3 meses" }] });
+      { texto: "+20%", tom: "bom", referencia: "vs. outubro" },
+      { texto: "+38%", tom: "bom", referencia: "vs. média de 3 meses" }] });
     expect(rec).toMatchObject({ valor: "R$ 1.000,00", detalhe: "R$ 800,00 a receber",
       medidor: { rotulo: "56% do faturado já entrou" } });
     // resultado: outubro 800 -> novembro 500; média de setembro (-200) e outubro (800) = 300
@@ -89,12 +89,19 @@ describe("indicadores", () => {
     expect(pac).toMatchObject({ valor: "2", comparacoes: [{ texto: "+100%" }, { texto: "+100%" }] });
   });
 
-  it("período maior: compara com o período anterior e mostra a média por mês", () => {
+  it("período maior: compara com o período anterior só se ele tiver dados em tantos meses quanto o atual", () => {
     const [fat, , res] = indicadores(dados(), "2026-11", 3);
-    expect(fat).toMatchObject({ valor: "R$ 4.800,00", detalhe: "5 notas · média de R$ 1.600,00 por mês",
-      comparacoes: [{ texto: "+433%", referencia: "em relação aos 3 meses anteriores" }] });
+    expect(fat).toMatchObject({ valor: "R$ 4.800,00", detalhe: "5 notas · R$ 1.600,00 por mês",
+      comparacoes: [{ texto: "", referencia: "dados incompletos nos 3 meses anteriores" }] }); // só agosto antes
     expect(res).toMatchObject({ valor: "R$ 1.100,00", comparacoes: [{ texto: "", sobe: null,
       referencia: "sem dados dos 3 meses anteriores" }] });
+    const d = dados();
+    d.notas.push(nota("2026-06", 100000), nota("2026-07", 110000));
+    expect(indicadores(d, "2026-11", 3)[0]!.comparacoes).toEqual([{ texto: "+60%", tom: "bom", sobe: true,
+      referencia: "vs. 3 meses anteriores" }]); // 4.800 x 3.000
+    expect(leituraRapida(d, "2026-11", 3)[0]!.texto).toBe(
+      "Faturamento de R$ 4.800,00 de setembro a novembro de 2026, 60% acima dos 3 meses anteriores.");
+    expect(leituraRapida(dados(), "2026-11", 3)[0]!.texto).toBe("Faturamento de R$ 4.800,00 de setembro a novembro de 2026.");
   });
 
   it("mês sem nada", () => {

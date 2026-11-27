@@ -1,5 +1,6 @@
-// Painel, histórico por mês e exportação no Edge: números do mês, gráfico (escolher mês, ver como tabela), corrigir e
-// excluir nota, exportar .xlsx e .ods, desfazer importação pelo histórico. Dados fictícios.
+// Painel, histórico por mês e exportação no Edge: indicadores, leitura rápida, período, gráficos (escolher mês, estilo
+// lembrado, tabela), simulador de compra, as duas empresas somadas, corrigir e excluir nota, exportar .xlsx e .ods,
+// desfazer importação pelo histórico. Dados fictícios.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +8,8 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { NOMES_MESES } from "../src/regras/meses";
+import { NOMES_MESES, ultimosMeses } from "../src/regras/meses";
+import { nomeDoPeriodo } from "../src/regras/painel";
 import { abrir, apagarPerfil, bytesDoArquivo, configurar, linhasDaPlanilha, menu } from "./ajuda";
 
 const h = new Date();
@@ -44,7 +46,8 @@ test("painel, histórico (corrigir, excluir, desfazer) e exportar .xlsx e .ods",
     const xml = join(perfil, "notas.xml");
     writeFileSync(ofx, OFX);
     writeFileSync(xml, XML);
-    const indicador = (rotulo: string) => pagina.locator(".indicador").filter({ hasText: rotulo });
+    const indicador = (id: string) => pagina.locator(`[data-indicador="${id}"]`);
+    const estilo = (grafico: string) => pagina.getByRole("group", { name: `Estilo do gráfico de ${grafico}` });
 
     // ---------------------------------------------------------------- dados: extrato de 2 meses e 2 notas
     await menu(pagina, "Importar extrato");
@@ -62,19 +65,62 @@ test("painel, histórico (corrigir, excluir, desfazer) e exportar .xlsx e .ods",
     await expect(pagina.getByRole("heading", { name: "2 notas gravadas" })).toBeVisible();
     await menu(pagina, "Painel");
 
-    // ---------------------------------------------------------------- painel e gráfico
+    // ---------------------------------------------------------------- painel: indicadores e leitura rápida
     await expect(pagina.getByRole("heading", { name: `Resumo de ${nome(h)}` })).toBeVisible();
-    await expect(indicador("Entradas no extrato")).toContainText("R$ 1.000,00");
-    await expect(indicador("Saldo do mês")).toContainText("R$ 800,00");
-    await expect(indicador("Notas do mês")).toContainText("R$ 280,00");
-    await pagina.getByRole("button", { name: new RegExp(`^${titulo(anteriorData)}: entradas R\\$ 3\\.000,00`) }).click();
+    await expect(indicador("faturamento")).toContainText("R$ 280,00");
+    await expect(indicador("faturamento")).toContainText("2 notas");
+    await expect(indicador("recebido")).toContainText("R$ 280,00 sem informação"); // notas do XML não dizem
+    await expect(indicador("resultado")).toContainText("R$ 800,00");
+    await expect(indicador("resultado")).toContainText("Margem de 80% sobre as entradas");
+    await expect(indicador("resultado")).toContainText(new RegExp(`−68%\\s*vs\\. ${NOMES_MESES[anteriorData.getMonth()]}`));
+    await expect(indicador("ticket")).toContainText("R$ 140,00");
+    await expect(indicador("pacientes")).toContainText("2");
+    await expect(pagina.getByText(`Faturamento de R$ 280,00 em ${nome(h)}.`)).toBeVisible();
+    await expect(pagina.getByText("Pix respondeu por 71% do faturamento.")).toBeVisible();
+
+    // ---------------------------------------------------------------- gráfico: escolher o mês, período de 3 meses
+    await pagina.getByRole("button", { name: new RegExp(`^${titulo(anteriorData)}: entradas R\\$ 3\\.000,00, saídas R\\$ 500,00`) })
+      .click();
     await expect(pagina.getByRole("heading", { name: `Resumo de ${nome(anteriorData)}` })).toBeVisible();
-    await expect(indicador("Saídas no extrato")).toContainText("-R$ 500,00");
+    await expect(indicador("resultado")).toContainText("R$ 2.500,00");
     await pagina.getByRole("button", { name: /^Próximo mês/ }).click();
     await expect(pagina.getByRole("heading", { name: `Resumo de ${nome(h)}` })).toBeVisible();
-    await pagina.getByRole("button", { name: "Tabela", exact: true }).click();
-    await expect(pagina.getByRole("row", { name: new RegExp(`${titulo(anteriorData)} R\\$ 3\\.000,00 -R\\$ 500,00 R\\$ 2\\.500,00`) }))
+    await pagina.getByRole("group", { name: "Período" }).getByRole("button", { name: "3 meses" }).click();
+    const tres = ultimosMeses(`${atual.slice(0, 4)}-${atual.slice(4)}`, 3);
+    await expect(pagina.getByRole("heading", { name: `Resumo de ${nomeDoPeriodo(tres)}` })).toBeVisible();
+    await expect(indicador("resultado")).toContainText("R$ 3.300,00");
+    await pagina.getByRole("group", { name: "Período" }).getByRole("button", { name: "Mês" }).click();
+
+    // ---------------------------------------------------------------- estilo do gráfico (lembrado) e tabela
+    await estilo("entradas e saídas").getByRole("button", { name: "Tabela" }).click();
+    await expect(pagina.getByRole("row", { name: new RegExp(`${titulo(anteriorData)} R\\$ 3\\.000,00 R\\$ 500,00`) }))
       .toBeVisible();
+    await estilo("formas de pagamento").getByRole("button", { name: "Rosca" }).click();
+    await expect(pagina.getByRole("img", { name: /^Faturamento por forma de pagamento: Pix R\$ 200,00 \(71%\)/ }))
+      .toBeVisible();
+    await pagina.reload();
+    await expect(estilo("entradas e saídas").getByRole("button", { name: "Tabela" })).toHaveAttribute("aria-pressed", "true");
+    await expect(estilo("formas de pagamento").getByRole("button", { name: "Rosca" })).toHaveAttribute("aria-pressed", "true");
+    await expect(estilo("faturamento e resultado").getByRole("button", { name: "Colunas" }))
+      .toHaveAttribute("aria-pressed", "true");
+
+    // ---------------------------------------------------------------- simulador de compra
+    await expect(pagina.getByText(/Base: resultado médio de R\$ 1\.650,00 por mês/)).toBeVisible();
+    await pagina.getByLabel("Valor da compra (R$)").fill("1.000,00");
+    await pagina.getByLabel("Parcelas").fill("2");
+    await expect(pagina.getByText("Cabe, mas pesa")).toBeVisible();
+    await expect(pagina.locator(".veredito")).toContainText("Cabe, mas pesa: a parcela consome 30% do resultado médio de um mês.");
+    await pagina.getByLabel("Juros ao mês (%)").fill("2");
+    await expect(pagina.locator(".numeros")).toContainText("R$ 1.030,10"); // 2 x 515,05 (tabela Price)
+    await pagina.getByRole("group", { name: "Pagamento" }).getByRole("button", { name: "À vista" }).click();
+    await expect(pagina.getByText("Aperta: consome quase todo o resultado")).toBeVisible();
+
+    // ---------------------------------------------------------------- as duas empresas somadas
+    await pagina.getByRole("group", { name: "Empresa do painel" }).getByRole("button", { name: "As duas somadas" }).click();
+    await expect(pagina.locator(".contexto")).toContainText("As duas empresas somadas");
+    await expect(indicador("faturamento")).toContainText("R$ 280,00");
+    await pagina.getByRole("button", { name: /Consultório Exemplo Centro, CNPJ/ }).click(); // a barra lateral volta para uma
+    await expect(pagina.locator(".contexto")).toContainText("Consultório Exemplo Centro · CNPJ");
 
     // ---------------------------------------------------------------- histórico: corrigir e excluir nota
     await pagina.getByRole("button", { name: `Ver ${NOMES_MESES[h.getMonth()]} em detalhes` }).click();

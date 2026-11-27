@@ -28,48 +28,96 @@ function extratoVariosMeses(pasta: string): string {
   return arquivo;
 }
 
-test("capturas do visual novo", async () => {
+/** Notas fictícias gravadas direto no banco do navegador (sem passar pela leitura), em vários meses. */
+async function notasNoBanco(pagina: import("@playwright/test").Page): Promise<void> {
+  await pagina.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((ok, erro) => {
+      const r = indexedDB.open("clinica-digital");
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => erro(r.error);
+    });
+    const empresas = await new Promise<{ id: number; posicao: number }[]>((ok) => {
+      const r = db.transaction("empresas").objectStore("empresas").getAll();
+      r.onsuccess = () => ok(r.result);
+    });
+    const id = (pos: number) => empresas.find((e) => e.posicao === pos)!.id;
+    const h = new Date();
+    const formas = ["Pix", "Cartão de crédito", "Cartão de crédito", "Pix", "Dinheiro", "Cartão de débito", "Convênio", "Pix"];
+    const nomes = ["Ana Exemplo", "Bruno Teste", "Carla Fictícia", "Diego Exemplo", "Elisa Teste", "Fábio Fictício",
+      "Gina Exemplo", "Hugo Teste", "Iara Fictícia", "João Exemplo"];
+    const notas: Record<string, unknown>[] = [];
+    let semente = 7;
+    const sorteio = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
+    for (let k = 6; k >= 0; k--) {
+      const d = new Date(h.getFullYear(), h.getMonth() - k, 1);
+      const comp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+      const quantas = 5 + Math.floor(sorteio() * 4);
+      for (let j = 0; j < quantas; j++) {
+        const dia = String(2 + j * 3).padStart(2, "0");
+        const atual = k === 0;
+        notas.push({ empresaId: id(1), competencia: comp, nome: nomes[(j + k) % nomes.length], cpf: null,
+          data: `${comp}-${dia}`, formaPagamento: formas[(j + k) % formas.length],
+          valorCentavos: Math.round((180 + sorteio() * 1400) * 100 / 10) * 10, origem: "print", numeroNota: null,
+          arquivoOrigem: "lista.png", hashArquivo: null, confiancaOcr: 90, conferido: true, criadoEm: new Date().toISOString(),
+          atualizadoEm: new Date().toISOString(), importacaoId: null,
+          recebimento: atual && j % 2 === 0 ? "a-receber" : "recebido",
+          situacao: atual && j >= quantas - 2 ? "processando" : atual && j === 1 ? "cancelada" : "autorizada",
+          descricao: "Tratamento Odontológico" });
+      }
+      notas.push({ empresaId: id(2), competencia: comp, nome: "Lia Exemplo", cpf: null, data: `${comp}-15`,
+        formaPagamento: "Pix", valorCentavos: 45000, origem: "xml", numeroNota: null, arquivoOrigem: null, hashArquivo: null,
+        confiancaOcr: null, conferido: true, criadoEm: new Date().toISOString(), atualizadoEm: new Date().toISOString(),
+        importacaoId: null, recebimento: null, situacao: "autorizada", descricao: null });
+    }
+    await new Promise<void>((ok) => {
+      const tx = db.transaction("notas", "readwrite");
+      for (const n of notas) tx.objectStore("notas").add(n);
+      tx.oncomplete = () => ok();
+    });
+    db.close();
+  });
+  await pagina.reload();
+}
+
+test("capturas do painel", async () => {
   const perfil = mkdtempSync(join(tmpdir(), "clinica-cap-"));
   try {
     const { contexto, pagina } = await abrir(perfil);
     await configurar(pagina);
-    const h = new Date();
-    const dia = (d: number) => `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-    const notas = [["301", "52998224725", "ANA PAULA TESTE", "350.00", 1], ["302", "41832976050", "BRUNO EXEMPLO", "180.00", 1],
-      ["303", "52998224725", "CARLA DE SOUZA TESTE", "1200.00", 1]];
-    const xml = join(perfil, "notas.xml");
-    writeFileSync(xml, `<ListaNfse>${notas.map(([n, cpf, nome, v, d]) => `<CompNfse><Nfse><InfNfse><Numero>${n}</Numero>
-      <DataEmissao>${dia(Number(d))}T09:00:00</DataEmissao><PrestadorServico><IdentificacaoPrestador><Cnpj>11222333000181</Cnpj>
-      </IdentificacaoPrestador></PrestadorServico><TomadorServico><IdentificacaoTomador><CpfCnpj><Cpf>${cpf}</Cpf></CpfCnpj>
-      </IdentificacaoTomador><RazaoSocial>${nome}</RazaoSocial></TomadorServico><Servico><Valores><ValorServicos>${v}</ValorServicos>
-      </Valores></Servico></InfNfse></Nfse></CompNfse>`).join("")}</ListaNfse>`);
-    await pagina.getByRole("button", { name: "Importar extrato" }).first().click();
+    await menu(pagina, "Importar extrato");
     await pagina.locator('input[type="file"]').setInputFiles(extratoVariosMeses(perfil));
     await pagina.getByRole("button", { name: /^Importar na empresa/ }).click();
-    await expect(pagina.getByRole("heading", { name: "✓ Extrato importado" })).toBeVisible();
-    await pagina.getByRole("button", { name: "Importar notas" }).first().click();
-    await pagina.locator('input[type="file"]').setInputFiles(xml);
-    for (const forma of ["Pix", "Cartão de crédito", "Dinheiro"]) {
-      await expect(pagina.getByRole("heading", { name: "Confira a nota antes de gravar" })).toBeVisible();
-      await pagina.getByRole("radio", { name: forma }).check();
-      await pagina.getByRole("button", { name: /^Gravar nota/ }).click();
-    }
-    await expect(pagina.getByRole("heading", { name: /notas gravadas/ })).toBeVisible();
-    await pagina.getByRole("button", { name: "Painel" }).click();
-    await pagina.locator(".notificacao button").evaluateAll((bs) => bs.forEach((b) => (b as HTMLButtonElement).click()));
+    await expect(pagina.getByRole("heading", { name: "Extrato importado" })).toBeVisible();
+    await notasNoBanco(pagina);
     await pagina.setViewportSize({ width: 1440, height: 960 });
-    await pagina.mouse.move(0, 0);
-    await pagina.screenshot({ path: join(destino!, "20-painel.png") });
-    await pagina.screenshot({ path: join(destino!, "21-painel-inteiro.png"), fullPage: true });
-    await pagina.locator("g.mes").nth(9).hover();
-    await pagina.screenshot({ path: join(destino!, "22-painel-dica.png") });
-    await pagina.getByRole("button", { name: "Tabela", exact: true }).click();
-    await pagina.locator(".cartao").nth(0).screenshot({ path: join(destino!, "23-painel-tabela.png") });
-    await pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ/ }).click();
-    await pagina.mouse.move(0, 0);
-    await pagina.screenshot({ path: join(destino!, "24-outra-empresa.png") });
-    await pagina.getByRole("button", { name: "Importar notas" }).first().click();
-    await pagina.screenshot({ path: join(destino!, "25-importar-notas-antes.png") });
+    const foto = async (nome: string, inteira = false) => {
+      await pagina.locator(".notificacao button").evaluateAll((bs) => bs.forEach((b) => (b as HTMLButtonElement).click()));
+      await pagina.mouse.move(0, 0);
+      await pagina.screenshot({ path: join(destino!, nome), fullPage: inteira });
+    };
+    await expect(pagina.getByRole("heading", { name: /^Resumo de/ })).toBeVisible();
+    await foto("20-painel.png");
+    await foto("21-painel-inteiro.png", true);
+    await pagina.getByLabel("Valor da compra (R$)").fill("18.000,00");
+    await pagina.getByLabel("Parcelas").fill("12");
+    await pagina.getByLabel("Juros ao mês (%)").fill("1,5");
+    await pagina.locator("#titulo-simulador").scrollIntoViewIfNeeded();
+    await foto("22-simulador.png");
+    await pagina.getByRole("group", { name: "Estilo do gráfico de faturamento e resultado" }).getByRole("button", { name: "Linhas" }).click();
+    await pagina.getByRole("group", { name: "Estilo do gráfico de entradas e saídas" }).getByRole("button", { name: "Área" }).click();
+    await pagina.getByRole("group", { name: "Estilo do gráfico de formas de pagamento" }).getByRole("button", { name: "Rosca" }).click();
+    await pagina.getByRole("group", { name: "Estilo do gráfico de recebimento" }).getByRole("button", { name: "Rosca" }).click();
+    await pagina.locator("#titulo-g-faturamento").scrollIntoViewIfNeeded();
+    await foto("23-estilos.png");
+    await pagina.locator("section").filter({ has: pagina.locator("#titulo-g-faturamento") }).locator("g.mes").nth(4).hover();
+    await pagina.locator("section").filter({ has: pagina.locator("#titulo-g-faturamento") })
+      .screenshot({ path: join(destino!, "24-dica.png") });
+    await pagina.getByRole("group", { name: "Período" }).getByRole("button", { name: "6 meses" }).click();
+    await pagina.getByRole("group", { name: "Empresa do painel" }).getByRole("button", { name: "As duas somadas" }).click();
+    await pagina.evaluate(() => window.scrollTo(0, 0));
+    await foto("25-duas-6-meses.png", true);
+    await pagina.setViewportSize({ width: 1280, height: 900 });
+    await foto("26-painel-1280.png", true);
     await contexto.close();
   } finally {
     apagarPerfil(perfil);

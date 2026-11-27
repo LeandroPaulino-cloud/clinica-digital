@@ -4,8 +4,10 @@
   import { CORES_EMPRESA, cnpjFormatado } from "../dados/clinica";
   import { app } from "../estado.svelte";
 
-  let { titulo, subtitulo = "", acoes, elemento = $bindable() }: {
+  let { titulo, subtitulo = "", acoes, elemento = $bindable(), duasEmpresas = false }: {
     titulo: string;
+    /** O painel com as duas empresas somadas. */
+    duasEmpresas?: boolean;
     subtitulo?: string;
     acoes?: Snippet;
     /** O título (h1), para receber o foco ao trocar de etapa. */
@@ -15,7 +17,12 @@
 
 <header class="cabecalho-pagina">
   <div class="titulos">
-    {#if app.ativa}
+    {#if duasEmpresas}
+      <p class="contexto">
+        {#each app.empresas as e (e.id)}<span class="ponto" style:background={CORES_EMPRESA[e.posicao]} aria-hidden="true"></span>{/each}
+        As duas empresas somadas <span class="separador" aria-hidden="true">·</span> {app.empresas.map((e) => e.nome).join(" + ")}
+      </p>
+    {:else if app.ativa}
       <p class="contexto">
         <span class="ponto" style:background={CORES_EMPRESA[app.ativa.posicao]} aria-hidden="true"></span>
         {app.ativa.nome} <span class="separador" aria-hidden="true">·</span> CNPJ {cnpjFormatado(app.ativa)}

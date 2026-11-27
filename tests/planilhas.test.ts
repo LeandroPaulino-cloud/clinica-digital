@@ -8,7 +8,8 @@ import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 
 import type { Empresa, LancamentoExtrato, Nota } from "../src/dados/db";
-import { ABA_EXTRATO, ABA_NOTAS, gerarPlanilhaEmpresa, nomeArquivoPlanilha } from "../src/pasta/planilhas";
+import { gerarOds } from "../src/pasta/ods";
+import { ABA_EXTRATO, ABA_NOTAS, abasDaEmpresa, gerarPlanilhaEmpresa, nomeArquivoPlanilha } from "../src/pasta/planilhas";
 
 const empresa: Empresa = { id: 1, posicao: 1, nome: "Consultório Exemplo Centro", cnpj: "11222333000181",
   criadoEm: "", atualizadoEm: "" };
@@ -71,10 +72,11 @@ const SOFFICE = ["C:\\Program Files\\LibreOffice\\program\\soffice.exe", "/usr/b
   .find((p) => existsSync(p));
 
 describe.skipIf(!SOFFICE)("abre no LibreOffice Calc", () => {
-  it("as duas abas abrem e mostram os dados", async () => {
+  it.each(["xlsx", "ods"])("as duas abas do .%s abrem e mostram os dados", async (formato) => {
     const pasta = mkdtempSync(join(tmpdir(), "clinica-lo-"));
-    const xlsx = join(pasta, "Consultorio.xlsx");
-    writeFileSync(xlsx, Buffer.from(await gerarPlanilhaEmpresa(empresa, extrato, notas)));
+    const xlsx = join(pasta, `Consultorio.${formato}`);
+    writeFileSync(xlsx, formato === "xlsx" ? Buffer.from(await gerarPlanilhaEmpresa(empresa, extrato, notas))
+      : gerarOds(abasDaEmpresa(extrato, notas), "Consultório Exemplo Centro"));
     const perfil = `file:///${join(pasta, "perfil").replace(/\\/g, "/")}`;
     // CSV de TODAS as abas (último parâmetro -1), em UTF-8 (76), valores como aparecem na tela
     const filtro = "csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true,false,false,-1";

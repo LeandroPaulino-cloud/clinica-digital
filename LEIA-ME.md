@@ -7,11 +7,11 @@ separadas por empresa (CNPJ) e por mês. Roda inteiro no navegador **Microsoft E
 Todos os arquivos do app (inclusive o leitor de imagens, o modelo de português e o leitor de PDF) vêm do próprio site, e uma
 política de segurança (CSP) faz o navegador bloquear qualquer envio para outro endereço.
 
-> Estado atual (versão 0.4.0): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
-> internet, **importar extrato (.ofx ou planilha .xlsx do banco)** com prévia, "X novos, Y já existiam", proteção contra
-> empresa errada e desfazer, e **importar nota fiscal** (print colado com Ctrl+V, imagem, PDF ou XML; várias de uma vez)
-> com conferência ao lado da imagem, aviso de nota da outra empresa ou repetida, e desfazer.
-> Próxima entrega: dashboard com dados, histórico por mês e exportação .xlsx/.ods.
+> Estado atual (versão 0.5.0): cadastro das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem
+> internet, **importar extrato** (.ofx ou planilha .xlsx do banco) e **importar nota fiscal** (print colado com Ctrl+V,
+> imagem, PDF ou XML), sempre com conferência e desfazer; **painel** com os números do mês e o gráfico dos últimos
+> 12 meses; **histórico por mês** (corrigir ou excluir nota, desfazer importação); **exportar** a planilha em .xlsx
+> ou .ods (todos os meses ou um mês).
 
 ## Para quem usa
 
@@ -54,7 +54,8 @@ Estrutura:
   planilha .xlsx) e o leitor dos campos da nota (DANFSe) a partir do texto com posição (`linhas.ts`, `nota_texto.ts`).
 - `src/importar/`: importação em duas etapas (preparar e conferir, depois gravar).
 - `src/dados/`: banco IndexedDB (Dexie), deduplicação do extrato e formato do backup.
-- `src/pasta/`: pasta de trabalho (File System Access API), planilhas .xlsx (ExcelJS) e sincronização.
+- `src/pasta/`: pasta de trabalho (File System Access API), planilhas .xlsx (ExcelJS) e .ods (gerador próprio com
+  fflate), exportação e sincronização. As colunas das duas abas ficam num modelo só (`abasDaEmpresa`).
 - `src/plataforma/`: navegador suportado, armazenamento persistente e service worker.
 - `src/ocr/`: leitor de imagens (tesseract.js) e o preparo da imagem, com os arquivos servidos pelo próprio site.
 - `src/leitura/`: leitor de PDF (pdf.js), com o worker, os decodificadores e as fontes em `public/pdf/`

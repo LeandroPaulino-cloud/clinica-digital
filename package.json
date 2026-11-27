@@ -1,7 +1,7 @@
 {
   "name": "clinica-digital",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Clínica Digital: extratos bancários e notas fiscais em planilhas, por empresa e por mês. Roda inteiro no navegador.",
   "type": "module",
   "engines": {

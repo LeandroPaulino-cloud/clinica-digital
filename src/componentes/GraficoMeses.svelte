@@ -84,12 +84,14 @@
 <div class="grafico coluna">
   <div class="topo-grafico">
     <ul class="legenda" aria-label="Legenda">
-      <li><span class="chave entrada" aria-hidden="true"></span> Entradas (para cima)</li>
-      <li><span class="chave saida" aria-hidden="true"></span> Saídas (para baixo)</li>
-      <li><span class="chave saldo" aria-hidden="true"></span> Saldo do mês</li>
+      <li><span class="chave entrada" aria-hidden="true"></span> Entradas</li>
+      <li><span class="chave saida" aria-hidden="true"></span> Saídas</li>
+      <li><span class="chave saldo" aria-hidden="true"></span> Saldo</li>
     </ul>
-    <button type="button" class="botao secundario" aria-pressed={tabela} onclick={() => (tabela = !tabela)}>
-      {tabela ? "Ver como gráfico" : "Ver como tabela"}</button>
+    <div class="alternar" role="group" aria-label="Mostrar como">
+      <button type="button" aria-pressed={!tabela} onclick={() => (tabela = false)}>Gráfico</button>
+      <button type="button" aria-pressed={tabela} onclick={() => (tabela = true)}>Tabela</button>
+    </div>
   </div>
 
   {#if vazio && !tabela}
@@ -97,8 +99,8 @@
       importado.</p>
   {:else if tabela}
     <div class="tabela-rolavel">
-      <table>
-        <caption class="suave">Entradas, saídas e saldo do extrato, e as notas, nos últimos 12 meses</caption>
+      <table class="tabela">
+        <caption class="visualmente-escondido">Entradas, saídas e saldo do extrato, e as notas, nos últimos 12 meses</caption>
         <thead><tr><th scope="col">Mês</th><th scope="col" class="num">Entradas</th><th scope="col" class="num">Saídas</th>
           <th scope="col" class="num">Saldo</th><th scope="col" class="num">Notas</th></tr></thead>
         <tbody>
@@ -106,8 +108,8 @@
             <tr class:escolhido={m.competencia === selecionado}>
               <th scope="row">{nomeDoMesTitulo(m.competencia)}</th>
               <td class="num">{formatarDinheiro(m.entradasCentavos)}</td>
-              <td class="num">{formatarDinheiro(m.saidasCentavos)}</td>
-              <td class="num">{formatarDinheiro(m.saldoCentavos)}</td>
+              <td class="num" class:valor-negativo={m.saidasCentavos < 0}>{formatarDinheiro(m.saidasCentavos)}</td>
+              <td class="num" class:valor-negativo={m.saldoCentavos < 0}>{formatarDinheiro(m.saldoCentavos)}</td>
               <td class="num">{m.notas} · {formatarDinheiro(m.totalNotasCentavos)}</td>
             </tr>
           {/each}
@@ -120,7 +122,7 @@
         <!-- linhas de referência e valores do eixo -->
         {#each escala.marcas as v (v)}
           <line class={v === 0 ? "zero" : "grade"} x1={ESQ} x2={L - DIR} y1={escala.y(v)} y2={escala.y(v)} />
-          <text class="eixo" x={ESQ - 10} y={escala.y(v) + 5} text-anchor="end">{v === 0 ? "R$ 0" : curto(v)}</text>
+          <text class="eixo" x={ESQ - 12} y={escala.y(v) + 4} text-anchor="end">{v === 0 ? "R$ 0" : curto(v)}</text>
         {/each}
         {#each meses as m, i (m.competencia)}
           {@const x = centro(i)}
@@ -131,11 +133,11 @@
             onclick={() => aoEscolher(m.competencia)} onkeydown={(e) => tecla(e, m)}
             onpointerenter={() => (foco = i)} onpointerleave={() => (foco = null)}
             onfocus={() => (foco = i)} onblur={() => (foco = null)}>
-            <rect class="faixa" x={x - faixa / 2 + 2} y={TOPO - 8} width={faixa - 4} height={A - TOPO + 8 - 4} rx="8" />
+            <rect class="faixa" x={x - faixa / 2 + 3} y={TOPO - 8} width={faixa - 6} height={A - TOPO + 8 - 4} rx="6" />
             {#if m.entradasCentavos}<path class="entrada" d={coluna(x, escala.zero - 1, escala.y(m.entradasCentavos))} />{/if}
             {#if m.saidasCentavos}<path class="saida" d={coluna(x, escala.zero + 1, escala.y(m.saidasCentavos))} />{/if}
             {#if m.entradasCentavos || m.saidasCentavos}
-              <circle class="saldo" cx={x + COLUNA / 2 + 9} cy={escala.y(m.saldoCentavos)} r="5" />
+              <circle class="saldo" cx={x + COLUNA / 2 + 8} cy={escala.y(m.saldoCentavos)} r="4.5" />
             {/if}
             <text class="mes-nome" class:forte={escolhido} x={x} y={A - 10} text-anchor="middle">{mesCurto(m.competencia)}</text>
           </g>
@@ -153,58 +155,58 @@
         </div>
       {/if}
     </div>
-    <p class="suave" style="margin: 0">Clique num mês do gráfico para ver os números dele acima. Mês escolhido:
-      <strong>{nomeDoMes(selecionado)}</strong>.</p>
   {/if}
 </div>
 
 <style>
-  .grafico { --entrada: #2a78d6; --saida: #e34948; --saldo: #2b2f36; gap: 12px; }
+  .grafico { --entrada: #2a78d6; --saida: #e34948; --saldo: #2b2f36; gap: 10px; }
   .topo-grafico { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  .legenda { list-style: none; margin: 0; padding: 0; display: flex; gap: 22px; flex-wrap: wrap; font-size: 1rem; }
-  .legenda li { display: flex; align-items: center; gap: 8px; }
-  .chave { display: inline-block; width: 16px; height: 16px; border-radius: 4px; }
+  .legenda { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px;
+    color: var(--texto-2); }
+  .legenda li { display: flex; align-items: center; gap: 6px; }
+  .chave { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
   .chave.entrada { background: var(--entrada); }
   .chave.saida { background: var(--saida); }
-  .chave.saldo { width: 12px; height: 12px; border-radius: 50%; background: var(--saldo); box-shadow: 0 0 0 2px #fff; }
+  .chave.saldo { width: 8px; height: 8px; border-radius: 50%; background: var(--saldo); }
+  .alternar { display: inline-flex; padding: 2px; background: #eef0f3; border-radius: var(--raio-p); }
+  .alternar button {
+    height: 28px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--texto-2);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .alternar button[aria-pressed="true"] { background: #fff; color: var(--texto); box-shadow: var(--sombra-1); }
   .area { position: relative; }
   svg { display: block; width: 100%; height: auto; overflow: visible; }
-  .grade { stroke: #e4e7ec; stroke-width: 1; }
-  .zero { stroke: #8a929e; stroke-width: 1.5; }
-  .eixo { font-size: 15px; fill: #3a3f47; font-variant-numeric: tabular-nums; }
+  .grade { stroke: #edf0f3; stroke-width: 1; }
+  .zero { stroke: #b7bec9; stroke-width: 1; }
+  .eixo { font-size: 12.5px; fill: var(--texto-3); font-variant-numeric: tabular-nums; }
   .mes { cursor: pointer; outline: none; }
   .faixa { fill: transparent; }
-  .mes.escolhido .faixa { fill: #eef2f7; }
-  .mes.focado .faixa { fill: #e6eef8; }
-  .mes:focus-visible .faixa { fill: #e6eef8; stroke: var(--foco); stroke-width: 4; }
+  .mes.escolhido .faixa { fill: #f1f4f8; }
+  .mes.focado .faixa { fill: #eaf0f8; }
+  .mes:focus-visible .faixa { fill: #eaf0f8; stroke: var(--acento); stroke-width: 2; }
   .entrada { fill: var(--entrada); }
   .saida { fill: var(--saida); }
   .saldo { fill: var(--saldo); stroke: #fff; stroke-width: 2; }
   .mes.focado .entrada, .mes.focado .saida { filter: brightness(1.08); }
-  .mes-nome { font-size: 15px; fill: #3a3f47; }
-  .mes-nome.forte { font-weight: 700; fill: #111; }
+  .mes-nome { font-size: 12.5px; fill: var(--texto-3); }
+  .mes-nome.forte { font-weight: 600; fill: var(--texto); }
   .dica {
-    position: absolute; top: 0; transform: translateX(16px); pointer-events: none; z-index: 2; min-width: 220px;
-    background: #fff; border: 2px solid var(--borda); border-radius: 12px; padding: 10px 14px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 1rem;
+    position: absolute; top: 0; transform: translateX(14px); pointer-events: none; z-index: 2; min-width: 200px;
+    background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); padding: 10px 12px;
+    box-shadow: var(--sombra-2); font-size: 13px;
   }
-  .dica.para-esquerda { transform: translateX(calc(-100% - 16px)); }
-  .dica p { margin: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .dica .dica-titulo { font-weight: 700; margin-bottom: 4px; }
-  .linha-chave { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+  .dica.para-esquerda { transform: translateX(calc(-100% - 14px)); }
+  .dica p { margin: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; line-height: 1.6; }
+  .dica .dica-titulo { font-weight: 600; margin-bottom: 2px; }
+  .dica strong { font-variant-numeric: tabular-nums; }
+  .linha-chave { display: inline-block; width: 12px; height: 2px; border-radius: 2px; }
   .linha-chave.entrada { background: var(--entrada); }
   .linha-chave.saida { background: var(--saida); }
   .linha-chave.saldo { background: var(--saldo); }
   .tabela-rolavel { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 1rem; }
-  caption { text-align: left; padding-bottom: 6px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda-clara); }
-  thead th { background: var(--fundo-suave); }
-  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  tr.escolhido { background: #eef2f7; font-weight: 700; }
+  tr.escolhido { background: var(--acento-suave); font-weight: 600; }
   @media (forced-colors: active) {
     .entrada, .chave.entrada, .linha-chave.entrada { fill: Highlight; background: Highlight; }
     .saida, .chave.saida, .linha-chave.saida { fill: CanvasText; background: CanvasText; }
-    .mes.escolhido .faixa { stroke: Highlight; stroke-width: 2; }
   }
 </style>

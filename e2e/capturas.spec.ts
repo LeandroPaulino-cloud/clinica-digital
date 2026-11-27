@@ -157,3 +157,51 @@ test("capturas do painel, histórico e exportação", async () => {
     apagarPerfil(perfil);
   }
 });
+
+test("capturas do visual novo", async () => {
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-cap-"));
+  try {
+    const { contexto, pagina } = await abrir(perfil);
+    await configurar(pagina);
+    const h = new Date();
+    const dia = (d: number) => `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const notas = [["301", "52998224725", "ANA PAULA TESTE", "350.00", 1], ["302", "41832976050", "BRUNO EXEMPLO", "180.00", 1],
+      ["303", "52998224725", "CARLA DE SOUZA TESTE", "1200.00", 1]];
+    const xml = join(perfil, "notas.xml");
+    writeFileSync(xml, `<ListaNfse>${notas.map(([n, cpf, nome, v, d]) => `<CompNfse><Nfse><InfNfse><Numero>${n}</Numero>
+      <DataEmissao>${dia(Number(d))}T09:00:00</DataEmissao><PrestadorServico><IdentificacaoPrestador><Cnpj>11222333000181</Cnpj>
+      </IdentificacaoPrestador></PrestadorServico><TomadorServico><IdentificacaoTomador><CpfCnpj><Cpf>${cpf}</Cpf></CpfCnpj>
+      </IdentificacaoTomador><RazaoSocial>${nome}</RazaoSocial></TomadorServico><Servico><Valores><ValorServicos>${v}</ValorServicos>
+      </Valores></Servico></InfNfse></Nfse></CompNfse>`).join("")}</ListaNfse>`);
+    await pagina.getByRole("button", { name: "Importar extrato" }).first().click();
+    await pagina.locator('input[type="file"]').setInputFiles(extratoVariosMeses(perfil));
+    await pagina.getByRole("button", { name: /^Importar na empresa/ }).click();
+    await expect(pagina.getByRole("heading", { name: "✓ Extrato importado" })).toBeVisible();
+    await pagina.getByRole("button", { name: "Importar notas" }).first().click();
+    await pagina.locator('input[type="file"]').setInputFiles(xml);
+    for (const forma of ["Pix", "Cartão de crédito", "Dinheiro"]) {
+      await expect(pagina.getByRole("heading", { name: "Confira a nota antes de gravar" })).toBeVisible();
+      await pagina.getByRole("radio", { name: forma }).check();
+      await pagina.getByRole("button", { name: /^Gravar nota/ }).click();
+    }
+    await expect(pagina.getByRole("heading", { name: /notas gravadas/ })).toBeVisible();
+    await pagina.getByRole("button", { name: "Painel" }).click();
+    await pagina.locator(".notificacao button").evaluateAll((bs) => bs.forEach((b) => (b as HTMLButtonElement).click()));
+    await pagina.setViewportSize({ width: 1440, height: 960 });
+    await pagina.mouse.move(0, 0);
+    await pagina.screenshot({ path: join(destino!, "20-painel.png") });
+    await pagina.screenshot({ path: join(destino!, "21-painel-inteiro.png"), fullPage: true });
+    await pagina.locator("g.mes").nth(9).hover();
+    await pagina.screenshot({ path: join(destino!, "22-painel-dica.png") });
+    await pagina.getByRole("button", { name: "Tabela", exact: true }).click();
+    await pagina.locator(".cartao").nth(0).screenshot({ path: join(destino!, "23-painel-tabela.png") });
+    await pagina.getByRole("button", { name: /Consultório Exemplo Norte, CNPJ/ }).click();
+    await pagina.mouse.move(0, 0);
+    await pagina.screenshot({ path: join(destino!, "24-outra-empresa.png") });
+    await pagina.getByRole("button", { name: "Importar notas" }).first().click();
+    await pagina.screenshot({ path: join(destino!, "25-importar-notas-antes.png") });
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});

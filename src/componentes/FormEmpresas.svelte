@@ -47,11 +47,11 @@
   }
 </script>
 
-<form class="coluna" style="gap: 24px" onsubmit={salvar} novalidate>
+<form class="coluna" style="gap: 16px" onsubmit={salvar} novalidate>
   <div class="linha">
     {#each empresas as c, i (i)}
       <fieldset class="cartao coluna">
-        <legend><h3 style="margin: 0">Empresa {i + 1}</h3></legend>
+        <legend>Empresa {i + 1}</legend>
         <div class="campo">
           <label for={`nome-${i}`}>Nome da empresa</label>
           <input id={`nome-${i}`} type="text" autocomplete="organization" placeholder="Ex.: Consultório Sorriso"
@@ -70,10 +70,10 @@
     {/each}
   </div>
   {#if erroGeral}<p class="erro-geral" role="alert">{erroGeral}</p>{/if}
-  <div><button type="submit" class="botao grande" disabled={salvando}>{salvando ? "Salvando…" : textoBotao}</button></div>
+  <div><button type="submit" class="botao" disabled={salvando}>{salvando ? "Salvando…" : textoBotao}</button></div>
 </form>
 
 <style>
   fieldset { margin: 0; min-width: 0; }
-  legend { padding: 0 6px; }
+  legend { padding: 0 6px; font-size: 13px; font-weight: 600; color: var(--texto-2); }
 </style>

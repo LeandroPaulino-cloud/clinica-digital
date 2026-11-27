@@ -50,24 +50,23 @@
   }
 </script>
 
-<div class="conteudo">
+<div class="conteudo assistente">
   {#if passo === "boas-vindas"}
-    <h1 bind:this={titulo} tabindex="-1">Bem-vindo à Clínica Digital!</h1>
-    <p style="font-size: 1.15rem">Este app organiza os extratos do banco e as notas fiscais em planilhas, separadas por
+    <h1 bind:this={titulo} tabindex="-1" class="titulo-grande">Bem-vindo à Clínica Digital!</h1>
+    <p class="introducao">Este app organiza os extratos do banco e as notas fiscais em planilhas, separadas por
       empresa e por mês. <strong>Tudo fica neste computador</strong>: nada é enviado para a internet.</p>
     <div class="opcoes">
       <section class="cartao destaque opcao">
         <h2>É a primeira vez?</h2>
         <p>Cadastre as duas empresas do consultório e escolha a pasta das planilhas. Leva 2 minutos.</p>
-        <button type="button" class="botao grande" onclick={() => ir("empresas")}>Começar</button>
+        <div><button type="button" class="botao" onclick={() => ir("empresas")}>Começar</button></div>
       </section>
       <section class="cartao opcao">
         <h2>Já usava antes?</h2>
         <p>Se os dados do navegador foram apagados, ou se este é um computador novo, recupere tudo a partir do backup
           que fica na pasta de trabalho.</p>
-        <button type="button" class="botao grande secundario" onclick={() => ir("restaurar")}>
-          Restaurar a partir do backup da pasta
-        </button>
+        <div><button type="button" class="botao secundario" onclick={() => ir("restaurar")}>
+          Restaurar a partir do backup da pasta</button></div>
       </section>
     </div>
   {:else}
@@ -103,3 +102,11 @@
   {/if}
 </div>
 
+
+<style>
+  .assistente { max-width: 920px; padding-top: 40px; }
+  .titulo-grande { font-size: 28px; margin: 0; }
+  .introducao { font-size: 15px; color: var(--texto-2); max-width: 720px; margin: 0; }
+  .assistente :global(.opcao h2) { margin: 0; }
+  .assistente :global(.opcao p) { margin: 0; color: var(--texto-2); }
+</style>

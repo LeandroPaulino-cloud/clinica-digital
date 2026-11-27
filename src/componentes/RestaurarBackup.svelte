@@ -63,12 +63,12 @@
   <div style="display: flex; gap: 16px; flex-wrap: wrap">
     {#if pastaTrabalho}
       <button type="button" class="botao" onclick={() => carregar(pastaTrabalho!)}>
-        <span class="icone" aria-hidden="true">📂</span> Ver os backups da pasta de trabalho
+        Ver os backups da pasta de trabalho
       </button>
       <button type="button" class="botao secundario" onclick={escolherOutra}>Procurar em outra pasta (ex.: pendrive)…</button>
     {:else}
-      <button type="button" class="botao grande" onclick={escolherOutra}>
-        <span class="icone" aria-hidden="true">📂</span> Escolher a pasta de trabalho (a que tem as planilhas)
+      <button type="button" class="botao" onclick={escolherOutra}>
+        Escolher a pasta de trabalho (a que tem as planilhas)
       </button>
     {/if}
   </div>
@@ -85,8 +85,8 @@
         {/each}
       </ul>
       <div>
-        <button type="button" class="botao grande" onclick={() => confirmar?.abrir()} disabled={!escolhido}>
-          <span class="icone" aria-hidden="true">↩</span> Restaurar o backup escolhido
+        <button type="button" class="botao" onclick={() => confirmar?.abrir()} disabled={!escolhido}>
+          Restaurar o backup escolhido
         </button>
       </div>
     </fieldset>

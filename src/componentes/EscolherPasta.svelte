@@ -1,5 +1,7 @@
 <!-- Escolha da pasta de trabalho: explica as duas opções em linguagem simples. A clínica escolhe. -->
 <script lang="ts">
+  import Cloud from "@lucide/svelte/icons/cloud";
+  import Monitor from "@lucide/svelte/icons/monitor";
   import { avisar } from "../avisos.svelte";
   import { escolherPasta, estadoDaPasta, type TipoPasta } from "../pasta/pasta";
 
@@ -25,7 +27,7 @@
   }
 </script>
 
-<div class="coluna" style="gap: 20px">
+<div class="coluna" style="gap: 16px">
   <div class="opcoes">
     <section class="cartao opcao" aria-labelledby="op-onedrive">
       <h3 id="op-onedrive">Opção 1: pasta no OneDrive da clínica</h3>
@@ -35,7 +37,7 @@
         <li>As planilhas têm nomes e CPFs de pacientes: use o OneDrive <strong>da clínica</strong>, não uma conta pessoal.</li>
       </ul>
       <button type="button" class="botao" disabled={ocupado} onclick={() => escolher("onedrive")}>
-        <span class="icone" aria-hidden="true">☁</span> Escolher pasta no OneDrive
+        <Cloud size={16} strokeWidth={2} aria-hidden="true" /> Escolher pasta no OneDrive
       </button>
     </section>
     <section class="cartao opcao" aria-labelledby="op-local">
@@ -46,7 +48,7 @@
         <li>Por isso, <strong>de vez em quando copie a pasta “Backups” para um pendrive</strong>. O app vai lembrar você uma vez por mês.</li>
       </ul>
       <button type="button" class="botao" disabled={ocupado} onclick={() => escolher("local")}>
-        <span class="icone" aria-hidden="true">💻</span> Escolher pasta neste computador
+        <Monitor size={16} strokeWidth={2} aria-hidden="true" /> Escolher pasta neste computador
       </button>
     </section>
   </div>
@@ -62,3 +64,10 @@
     <p class="suave">Não dá para escolher a pasta Documentos inteira nem a Área de Trabalho: tem que ser uma pasta dentro delas.</p>
   </section>
 </div>
+
+<style>
+  .opcao h3 { margin: 0; }
+  .opcao ul { color: var(--texto-2); display: flex; flex-direction: column; gap: 4px; }
+  .opcao button { align-self: flex-start; }
+  ol { margin: 0 0 8px; padding-left: 1.2rem; color: var(--texto-2); display: flex; flex-direction: column; gap: 4px; }
+</style>

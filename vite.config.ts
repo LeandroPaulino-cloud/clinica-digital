@@ -62,10 +62,12 @@ export default defineConfig({
         // Tudo o que o app precisa fica no cache na primeira visita (funciona sem internet depois),
         // inclusive o motor do OCR, o modelo de português e o leitor de PDF.
         globPatterns: ["**/*.{js,css,html,png,svg,ico,webmanifest}", "ocr/worker.min.js",
-          "ocr/tesseract-core-relaxedsimd-lstm.wasm.js", "ocr/por.traineddata.gz", "pdf/wasm/*.wasm"],
+          "ocr/tesseract-core-relaxedsimd-lstm.wasm.js", "ocr/por.traineddata.gz", "pdf/wasm/*.wasm",
+          // leitor OCRia-nano-1: o motor (wasm) e o modelo de letras latinas
+          "assets/liteparse_wasm_bg-*.wasm", "ocria/*.onnx", "ocria/*.json"],
         globIgnores: ["ocr/tesseract-core-simd-lstm.wasm.js", "ocr/tesseract-core-lstm.wasm.js",
           "pdf/wasm/*_nowasm_fallback.js"],
-        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 24 * 1024 * 1024, // o motor do OCRia tem ~22 MB
         // Reservas (variantes do motor do OCR, decodificadores sem wasm e fontes padrão do PDF):
         // só entram no cache se algum dia forem usadas.
         runtimeCaching: [{
@@ -84,6 +86,7 @@ export default defineConfig({
       },
     }),
   ],
+  worker: { format: "es" },
   build: {
     target: "es2022",
     sourcemap: false,

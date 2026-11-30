@@ -11,6 +11,7 @@ node_modules/
 dist/
 public/ocr/
 public/pdf/
+public/ocria/
 test-results/
 playwright-report/
 .playwright/

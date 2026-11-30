@@ -1,6 +1,7 @@
 // Copia para public/ o que o site serve sozinho (nada de CDN quando o app está em uso):
 //   - public/ocr/: motor do OCR (tesseract.js) e o modelo de português;
-//   - public/pdf/: leitor de PDF (pdf.js): o "worker", os decodificadores de imagem (wasm) e as fontes padrão.
+//   - public/pdf/: leitor de PDF (pdf.js): o "worker", os decodificadores de imagem (wasm) e as fontes padrão;
+//   - public/ocria/: modelo OCRia-nano-1 (letras latinas) e a licença dele (ver modelos/ocria-nano-1/LEIA-ME.md).
 // Roda automaticamente antes de `npm run dev` e `npm run build`.
 
 import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -41,6 +42,8 @@ const destinos = {
       "LICENSE_PDFJS_QCMS"].map((f) => [join(pdfjs, "wasm", f), `wasm/${f}`]),
     ...FONTES_PDF.map((f) => [join(pdfjs, "standard_fonts", f), `fontes/${f}`]),
   ],
+  ocria: ["det.onnx", "det.meta.json", "router.onnx", "rec_latin.onnx", "rec_latin.charset.json", "LICENSE"]
+    .map((f) => [join(raiz, "modelos", "ocria-nano-1", f), f]),
 };
 
 let total = 0;
@@ -57,4 +60,4 @@ for (const [sub, arquivos] of Object.entries(destinos)) {
     total++;
   }
 }
-console.log(`Recursos do OCR e do PDF copiados para public/ (${total} arquivos).`);
+console.log(`Recursos do OCR, do PDF e do OCRia copiados para public/ (${total} arquivos).`);

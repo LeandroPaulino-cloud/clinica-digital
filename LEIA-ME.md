@@ -4,10 +4,11 @@ Site instalável (PWA) que transforma extratos bancários (.ofx ou planilha .xls
 separadas por empresa (CNPJ) e por mês. Roda inteiro no navegador **Microsoft Edge ou Google Chrome** do computador.
 
 **Privacidade (LGPD):** nenhum dado sai do computador. Não há servidor, propaganda, analytics nem telemetria.
-Todos os arquivos do app (inclusive o leitor de imagens, o modelo de português e o leitor de PDF) vêm do próprio site, e uma
+Todos os arquivos do app (inclusive os leitores de imagens, os modelos deles e o leitor de PDF) vêm do próprio site, e uma
 política de segurança (CSP) faz o navegador bloquear qualquer envio para outro endereço.
 
-> Estado atual (versão 0.8.0: painel para decisão de compra, com simulador e estilo de gráfico escolhível): cadastro
+> Estado atual (versão 0.9.0: o print da lista de notas é lido pelo OCRia-nano-1, mais rápido e firme em print
+> pequeno, com o Tesseract de reserva; 0.8.0: painel para decisão de compra, com simulador): cadastro
 > das 2 empresas, pasta de trabalho, backups, instalação, funcionamento sem internet, **importar extrato** (.ofx ou
 > planilha .xlsx do banco) e **importar nota fiscal** (print colado com Ctrl+V, imagem, PDF ou XML; o print da lista de
 > notas do sistema da clínica, com várias notas, é lido de uma vez), sempre com conferência e desfazer; **painel**
@@ -69,3 +70,12 @@ Estrutura:
 
 Regras: versões exatas no `package-lock.json`; dados reais nunca entram no Git. As versões anteriores estão
 na branch `fase1-desktop` (app de desktop em Python) e na tag `v0-streamlit`, só neste computador.
+
+## Licenças de terceiros
+
+- Leitura dos prints da lista de notas: modelo **OCRia-nano-1** da LlamaIndex, Inc. (versão 1.0.0, só letras latinas,
+  sem modificações), sob a [OCRia-nano-1 Model License](modelos/ocria-nano-1/LICENSE). Uso gratuito para uso pessoal e
+  para organizações com menos de US$ 2 milhões de receita bruta no ano anterior e menos de US$ 2 milhões de
+  investimento, respeitadas as restrições de uso do anexo A. A licença vai junto no site (`ocria/LICENSE`) e vale para
+  quem usa o app. Detalhes em `modelos/ocria-nano-1/LEIA-ME.md`.
+- Motor LiteParse (`@llamaindex/liteparse-wasm`), Tesseract (`tesseract.js`) e pdf.js: Apache-2.0.

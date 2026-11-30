@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 import { DANFSE_PADRAO, type DadosDanfse, htmlDanfse } from "../tests/danfse";
-import { htmlLista } from "../tests/lista_ficticia";
+import { htmlLista, LISTA_SEIS } from "../tests/lista_ficticia";
 import { abrir, apagarPerfil, configurar, linhasDaPlanilha, menu } from "./ajuda";
 
 const NOTA_NORTE: DadosDanfse = {
@@ -194,6 +194,50 @@ test("print da lista do sistema: várias notas num print só, conferidas juntas"
     await expect(pagina.getByRole("heading", { name: "Confira as notas antes de gravar" })).toBeVisible({ timeout: 120_000 });
     await expect(nota(1).getByText(/Parece já ter sido gravada/)).toBeVisible();
     await expect(nota(2).getByText(/Parece já ter sido gravada/)).toHaveCount(0);
+    expect(externos).toEqual([]);
+    await contexto.close();
+  } finally {
+    apagarPerfil(perfil);
+  }
+});
+
+test("print reduzido da lista com 6 notas (nomes com acento): lido pelo OCRia-nano-1, sem nada sair do site", async () => {
+  test.setTimeout(240_000);
+  const perfil = mkdtempSync(join(tmpdir(), "clinica-edge-"));
+  try {
+    const { contexto, pagina, externos } = await abrir(perfil);
+    await configurar(pagina);
+    const p = await contexto.newPage();
+    await p.setViewportSize({ width: 1700, height: 600 });
+    // 60% do tamanho: letra pequena, como o print de uma tela menor
+    await p.setContent(htmlLista(LISTA_SEIS).replace('<table id="lista" style="', '<table id="lista" style="zoom:0.6;'));
+    const png = await p.locator("#lista").screenshot();
+    await p.close();
+
+    await menu(pagina, "Importar notas");
+    const inicio = Date.now();
+    await colarPrint(pagina, png);
+    await expect(pagina.getByRole("heading", { name: "Confira as notas antes de gravar" })).toBeVisible({ timeout: 120_000 });
+    console.log(`print reduzido lido em ${((Date.now() - inicio) / 1000).toFixed(1)} s`);
+    await expect(pagina.getByText(/Encontrei 6 notas neste print/)).toBeVisible();
+    const nota = (i: number) => pagina.getByRole("article", { name: `Nota ${i} de 6` });
+    const esperado = [
+      ["20/11/2026", "Marina Exemplo Duarte", "6.230,00", "Cartão de crédito", "a-receber", "autorizada"],
+      ["20/11/2026", "Otávio Teste Ramos", "840,00", "Cartão de crédito", "a-receber", "autorizada"],
+      ["18/11/2026", "João Antônio da Conceição", "12.480,50", "Pix", "recebido", "autorizada"],
+      ["14/11/2026", "Lúcia Gonçalves Araújo", "395,90", "Cartão de débito", "a-receber", "processando"],
+      ["10/11/2026", "Paula Fictícia Nunes", "1.400,00", "Pix", "recebido", "processando"],
+      ["03/11/2026", "Inês Brandão Simões", "2.075,00", "Dinheiro", "recebido", "autorizada"],
+    ];
+    for (const [i, [data, nome, valor, forma, recebimento, situacao]] of esperado.entries()) {
+      const n = nota(i + 1);
+      await expect(n.getByLabel("Data")).toHaveValue(data!);
+      await expect(n.getByLabel("Paciente")).toHaveValue(nome!);
+      await expect(n.getByLabel("Valor (R$)")).toHaveValue(valor!);
+      await expect(n.getByLabel("Forma de pagamento")).toHaveValue(forma!);
+      await expect(n.getByLabel("Recebimento")).toHaveValue(recebimento!);
+      await expect(n.getByLabel("Situação da nota")).toHaveValue(situacao!);
+    }
     expect(externos).toEqual([]);
     await contexto.close();
   } finally {

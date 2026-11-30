@@ -101,6 +101,8 @@ test("primeiro uso, fechar e abrir, sem internet e restaurar da pasta", async ()
     await pagina.getByRole("button", { name: "Configurações" }).click();
     await pagina.getByRole("button", { name: "Testar o leitor de imagens" }).click();
     await expect(pagina.getByText(/Leitor de imagens funcionando/)).toBeVisible({ timeout: 90_000 });
+    // o leitor OCRia-nano-1 (motor e modelo do cache do app) também funciona sem internet
+    await expect(pagina.getByText(/Leitor de prints da lista \(OCRia-nano-1\) funcionando/)).toBeVisible();
     expect(externos).toEqual([]);
 
     // ---------------------------------------------------------------- 3) "apagar os dados do site" (só o banco)

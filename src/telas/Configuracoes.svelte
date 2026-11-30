@@ -11,7 +11,7 @@
   import FormEmpresas from "../componentes/FormEmpresas.svelte";
   import RestaurarBackup from "../componentes/RestaurarBackup.svelte";
   import { app, clinica, irPara, recarregarEmpresas, recarregarPasta, sincronizador } from "../estado.svelte";
-  import { testarLeitor } from "../ocr/ocr";
+  import { testarLeitor, testarLeitorOcria } from "../ocr/ocr";
   import { guardarPasta, pastaGuardada, type TipoPasta } from "../pasta/pasta";
   import { gravarBackupNaPasta } from "../pasta/sincronizar";
   import { pedirArmazenamentoPersistente } from "../plataforma/armazenamento";
@@ -71,8 +71,11 @@
     testeOcr = { rodando: true, resultado: "Lendo a imagem de teste…", ok: null };
     try {
       const r = await testarLeitor();
+      const n = await testarLeitorOcria().catch((e: unknown) => { console.error(e); return null; });
+      const novo = n?.ok ? ` Leitor de prints da lista (OCRia-nano-1) funcionando (em ${n.segundos.toFixed(1)} s).`
+        : " O leitor de prints da lista (OCRia-nano-1) não funcionou: os prints vão ser lidos só pelo leitor reserva.";
       testeOcr = { rodando: false, ok: r.ok, resultado: r.ok
-        ? `Leitor de imagens funcionando. Confiança da leitura: ${Math.round(r.confianca)}% (em ${r.segundos.toFixed(1)} s).`
+        ? `Leitor de imagens funcionando. Confiança da leitura: ${Math.round(r.confianca)}% (em ${r.segundos.toFixed(1)} s).${novo}`
         : "A leitura de teste não reconheceu o texto esperado." };
     } catch (e) {
       console.error(e);
@@ -166,6 +169,14 @@
       <div class="controle">
         <p class="suave">Todos os dados ficam neste computador (no navegador e na pasta de trabalho). O app não envia dados
           para a internet e não tem propaganda nem rastreamento.</p>
+        <p class="suave creditos">Leitura dos prints da lista de notas: modelo
+          <a href="https://huggingface.co/llamaindex/OCRia-nano-1" target="_blank" rel="noopener noreferrer">OCRia-nano-1</a>
+          da LlamaIndex, Inc. (versão 1.0.0, sem modificações), sob a
+          <a href={`${import.meta.env.BASE_URL}ocria/LICENSE`} target="_blank" rel="noopener">licença do modelo</a>, que
+          vale também para quem usa este app: uso gratuito para uso pessoal e para organizações com menos de US$ 2
+          milhões de receita bruta no ano anterior e menos de US$ 2 milhões de investimento, respeitadas as restrições
+          de uso do anexo A da licença. Motor LiteParse (Apache-2.0). Leitor reserva: Tesseract (Apache-2.0). A
+          LlamaIndex não endossa este app.</p>
       </div>
     </section>
   </div>

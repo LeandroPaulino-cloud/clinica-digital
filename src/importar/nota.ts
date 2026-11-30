@@ -13,6 +13,7 @@ import { type Empresa, NOMES_RECEBIMENTO, NOMES_SITUACAO, type Nota, type Recebi
 import { lerPdf, MAX_PAGINAS } from "../leitura/pdf";
 import { prepararImagem } from "../ocr/imagem";
 import { lerImagemComPosicao } from "../ocr/ocr";
+import { lerComOcria } from "../ocr/ocria";
 import { agruparLinhas, juntarLeituras, type Linha } from "../regras/linhas";
 import { extrairListaDeNotas, type NotaDaLista } from "../regras/lista_notas";
 import { decodificarXml, lerNfsesXml, type NfseLida } from "../regras/nfse_xml";
@@ -160,6 +161,15 @@ export async function lerArquivoDeNota(arquivo: Blob, nome: string, cnpjsEmpresa
 
   if (tipo === "print") {
     const imagem = await prepararImagem(arquivo);
+    // 1º o leitor OCRia-nano-1 (rápido e firme em print pequeno); se ele não carregar ou não achar a lista do sistema,
+    // o leitor Tesseract lê a imagem inteira, como antes
+    aoProgredir?.(0.05);
+    const rapida = await lerComOcria(imagem, bytes).catch((e: unknown) => { console.warn("OCRia:", e); return null; });
+    const listaRapida = rapida ? extrairListaDeNotas(rapida.linhas) : null;
+    if (listaRapida?.length) {
+      aoProgredir?.(1);
+      return daLista(listaRapida, arquivo, imagem.escala);
+    }
     const lido = await lerImagemComPosicao(imagem, (f) => aoProgredir?.(f * 0.5));
     if (extrairListaDeNotas(lido.linhas)?.length) {
       // lista do sistema: uma segunda leitura no modo "esparso" acha melhor os valores e as etiquetas pequenas; a

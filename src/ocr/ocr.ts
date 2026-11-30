@@ -11,6 +11,7 @@ import type { Worker } from "tesseract.js";
 
 import { agruparLinhas, type Linha, type Palavra } from "../regras/linhas";
 import { corDaTinta, ehLaranja, type ImagemPreparada } from "./imagem";
+import { lerTextoComOcria } from "./ocria";
 
 const BASE = import.meta.env.BASE_URL; // ex.: "/clinica-digital/"
 const DESLIGAR_DEPOIS_MS = 90_000;
@@ -122,5 +123,15 @@ export async function testarLeitor(): Promise<ResultadoOcr & { ok: boolean; segu
   const inicio = performance.now();
   const r = await lerImagem(`${BASE}amostra_ocr.png`);
   return { ...r, ok: /portugu[eê]s/i.test(r.texto) && r.texto.includes("529.982.247-25"),
+    segundos: (performance.now() - inicio) / 1000 };
+}
+
+/** O mesmo teste com o leitor OCRia-nano-1 (o principal dos prints da lista de notas). */
+export async function testarLeitorOcria(): Promise<{ ok: boolean; segundos: number }> {
+  const inicio = performance.now();
+  const bytes = new Uint8Array(await (await fetch(`${BASE}amostra_ocr.png`)).arrayBuffer());
+  const texto = await lerTextoComOcria(bytes);
+  // confere o texto e os dígitos do CPF (a pontuação pode vir trocada: "529,982.247-25")
+  return { ok: /portugu[eê]s/i.test(texto) && texto.replace(/\D/g, "").includes("52998224725"),
     segundos: (performance.now() - inicio) / 1000 };
 }

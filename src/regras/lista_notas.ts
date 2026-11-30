@@ -91,6 +91,44 @@ function fatiar(t: Item, largura: number): Item[] {
 
 const mediana = (ns: number[]) => [...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)] ?? 0;
 
+/** As etiquetas da lista do sistema, como aparecem na tela. */
+const ETIQUETAS = ["A Receber", "Recebido", "Autorizado", "Processando", "Cancelado", "Pix", "Cartão de Crédito",
+  "Cartão de Débito", "Dinheiro", "Boleto", "Transferência", "Convênio", "Valor Total"];
+const CHAVES_ETIQUETAS = ETIQUETAS.map((e) => chave(e));
+
+/** Distância de edição (letras trocadas, a mais ou a menos) entre dois textos. */
+function distancia(a: string, b: string): number {
+  let antes = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const agora = [i];
+    for (let j = 1; j <= b.length; j++) {
+      agora[j] = Math.min(antes[j]! + 1, agora[j - 1]! + 1, antes[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    antes = agora;
+  }
+  return antes[b.length]!;
+}
+
+/**
+ * Etiqueta lida com letras trocadas (letra pequena em print reduzido): "Recabido" -> "Recebido", "Plx" -> "Pix",
+ * "Cartio de Crodto" -> "Cartão de Crédito". Só troca quando o texto fica bem perto de UMA etiqueta; o resto
+ * (nomes, descrições) volta como veio.
+ */
+export function etiquetaParecida(texto: string): string {
+  const k = chave(texto);
+  if (!k || CHAVES_ETIQUETAS.includes(k)) return texto;
+  let melhor = -1;
+  let menor = Infinity;
+  let empate = false;
+  CHAVES_ETIQUETAS.forEach((e, i) => {
+    if (Math.abs(e.length - k.length) > Math.max(1, e.length * 0.25)) return;
+    const d = distancia(k, e);
+    if (d < menor) { menor = d; melhor = i; empate = false; } else if (d === menor) empate = true;
+  });
+  if (melhor < 0 || empate) return texto;
+  return menor <= Math.max(1, Math.floor(CHAVES_ETIQUETAS[melhor]!.length * 0.25)) ? ETIQUETAS[melhor]! : texto;
+}
+
 /** As notas do print da lista, uma por linha. Devolve null se a imagem não for a lista do sistema. */
 export function extrairListaDeNotas(linhas: Linha[]): NotaDaLista[] | null {
   let itens: Item[] = linhas.flatMap((l) => l.trechos.map((t) => ({ ...t, yc: (l.y0 + l.y1) / 2, altura: l.altura })));
@@ -98,7 +136,8 @@ export function extrairListaDeNotas(linhas: Linha[]): NotaDaLista[] | null {
   const largura = Math.max(...itens.map((i) => i.x1));
 
   // âncoras: datas na coluna da esquerda (uma por nota)
-  itens = itens.flatMap((i) => fatiar(i, largura));
+  itens = itens.flatMap((i) => fatiar(i, largura))
+    .map((i) => (i.laranja ? i : { ...i, texto: etiquetaParecida(i.texto) })); // o nome (laranja) nunca é trocado
   const ehAncora = (i: Item) => i.x0 < largura * 0.3 && RE_DATA_INICIO.test(corrigir(i.texto))
     && parseData(RE_DATA_INICIO.exec(corrigir(i.texto))![1]!.replace(/\s/g, "")) !== null;
   const ancoras: Item[] = [];

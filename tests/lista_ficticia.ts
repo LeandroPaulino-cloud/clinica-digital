@@ -22,6 +22,18 @@ export const LISTA_PADRAO: LinhaLista[] = [
     situacao: "Processando" },
 ];
 
+/** Seis notas, com nomes acentuados (para o print reduzido lido pelo OCRia-nano-1). */
+export const LISTA_SEIS: LinhaLista[] = [
+  ...LISTA_PADRAO.slice(0, 2),
+  { data: "18/11/2026", nome: "João Antônio da Conceição", valor: "12.480,50", recebimento: "Recebido", forma: "Pix",
+    situacao: "Autorizado" },
+  { data: "14/11/2026", nome: "Lúcia Gonçalves Araújo", valor: "395,90", recebimento: "A Receber",
+    forma: "Cartão de Débito", situacao: "Processando" },
+  LISTA_PADRAO[2]!,
+  { data: "03/11/2026", nome: "Inês Brandão Simões", valor: "2.075,00", recebimento: "Recebido", forma: "Dinheiro",
+    situacao: "Autorizado" },
+];
+
 const ALTURA_LINHA = 66;
 const LETRA = 8; // largura média de uma letra a 14px
 

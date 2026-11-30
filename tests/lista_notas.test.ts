@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import { agruparLinhas, juntarLeituras } from "../src/regras/linhas";
-import { extrairListaDeNotas } from "../src/regras/lista_notas";
+import { etiquetaParecida, extrairListaDeNotas } from "../src/regras/lista_notas";
+import { palavrasDoOcria } from "../src/regras/ocria_palavras";
 import { DANFSE_PADRAO, palavrasDanfse } from "./danfse";
 import { LISTA_PADRAO, type PalavraFicticia, palavrasLista } from "./lista_ficticia";
 
@@ -75,6 +76,39 @@ describe("lista de notas", () => {
     const esparsa = [p("2U/", 0, 24, 86), p("2026", 40, 80, 96), p("A Receber", 290, 340, 96), p("840,00", 300, 340, 96)]
       .map((q, i) => (i === 3 ? { ...q, y0: -20, y1: -10 } : q));
     expect(juntarLeituras(normal, esparsa).map((q) => q.texto).sort()).toEqual(["20/11/2026", "840,00", "A Receber"]);
+  });
+
+  it("etiquetas com letras trocadas (print reduzido) viram a etiqueta certa; nomes e descrições não mudam", () => {
+    expect(["Recabido", "A Recaber", "Plx", "Cartio de Crodto", "Cartão de Ddbito", "Procossando", "Autorizado"]
+      .map(etiquetaParecida)).toEqual(["Recebido", "A Receber", "Pix", "Cartão de Crédito", "Cartão de Débito",
+      "Processando", "Autorizado"]);
+    expect(["Tratamento Odontológico", "Ana", "Bia", "Dinheiros e mais", "Pia Teste"].map(etiquetaParecida))
+      .toEqual(["Tratamento Odontológico", "Ana", "Bia", "Dinheiros e mais", "Pia Teste"]);
+  });
+
+  it("print reduzido lido pelo OCRia (frases inteiras, etiquetas com letras trocadas): as 3 notas certas", () => {
+    // o OCRia devolve frases com a caixa em pontos (a imagem de 1600 px vira uma página de 768 pt)
+    const f = 768 / 1600;
+    const itens = palavrasLista().reduce<{ text: string; x: number; y: number; width: number; height: number;
+      confidence: number }[]>((acc, p) => {
+      const ultimo = acc[acc.length - 1];
+      const troca: Record<string, string> = { Recebido: "Recabido", Pix: "Plx", "Crédito": "Crodto", Processando: "Procossando" };
+      const texto = troca[p.texto] ?? p.texto;
+      if (ultimo && Math.abs(ultimo.y - p.y0 * f) < 0.01 && p.x0 * f - (ultimo.x + ultimo.width) < 6) {
+        ultimo.text += ` ${texto}`;
+        ultimo.width = p.x1 * f - ultimo.x;
+      } else acc.push({ text: texto, x: p.x0 * f, y: p.y0 * f, width: (p.x1 - p.x0) * f, height: (p.y1 - p.y0) * f,
+        confidence: 0.97 });
+      return acc;
+    }, []);
+    const palavras = palavrasDoOcria(itens, { width: 768, height: 96 }, { largura: 1600, altura: 200 }, 1)
+      .map((p) => ({ ...p, laranja: palavrasLista().some((q) => q.laranja && Math.abs(q.x0 - p.x0) < 2 && q.texto === p.texto) }));
+    const notas = extrairListaDeNotas(agruparLinhas(palavras))!;
+    expect(notas.map((n) => [n.nome, n.valorCentavos, n.formaPagamento, n.recebimento, n.situacao])).toEqual([
+      ["Marina Exemplo Duarte", 623000, "Cartão de crédito", "a-receber", "autorizada"],
+      ["Otávio Teste Ramos", 84000, "Cartão de crédito", "a-receber", "autorizada"],
+      ["Paula Fictícia Nunes", 140000, "Pix", "recebido", "processando"],
+    ]);
   });
 
   it("DANFSe e texto qualquer não são lista", () => {

@@ -2,8 +2,9 @@
  * Extrato do banco em planilha (.xlsx), lido de forma tolerante aos jeitos de cada banco:
  *
  * - acha a linha de títulos nas primeiras linhas (os bancos põem título, agência e conta antes da tabela);
- * - reconhece os títulos mais comuns: Data / Data do lançamento; Histórico / Descrição / Lançamento (várias colunas
- *   de descrição são juntadas); Valor; ou Crédito e Débito (Entrada e Saída) em colunas separadas; e a coluna que
+ * - reconhece os títulos mais comuns: Data / Data do lançamento / Vencimento (só quando não há "Data");
+ *   Histórico / Descrição / Lançamento (várias colunas de descrição são juntadas); Valor (com "Valor total" de
+ *   reserva, para as linhas sem "Valor"); ou Crédito e Débito (Entrada e Saída) em colunas separadas; e a coluna que
  *   diz se é crédito ou débito (C/D, Tipo, Natureza, Deb/Cred, Entrada ou saída);
  * - valor como número ou texto ("1.234,56", "R$ -50,00", "150,00 D", "1.234,56-", "(80,00)");
  * - data como data do Excel ou como texto ("03/11/2026", "2026-11-03");
@@ -45,7 +46,7 @@ type Campo = "saldo" | "data" | "tipo" | "credito" | "debito" | "valor" | "docum
 /** Ordem importa: "Saldo do dia" é saldo (não data) e "Entrada ou saída" é a coluna C/D (não crédito). */
 const CAMPOS: [Campo, RegExp][] = [
   ["saldo", /\bsaldos?\b/],
-  ["data", /^(data|dt|dia|date|release date)\b/],
+  ["data", /^(data|dt|dia|date|release date|vencimentos?|venc|vcto|vencto|due date)\b/],
   ["tipo", /^(tipo|natureza|sinal|d c|c d|deb cred|cred deb|debito credito|credito debito|entradas? (e |ou )?saidas?|e s)\b/],
   ["credito", /^(creditos?|entradas?|receitas?|recebimentos?|valor (de )?credito|credit)\b/],
   ["debito", /^(debitos?|saidas?|despesas?|pagamentos?|valor (de )?debito|debit)\b/],
@@ -73,6 +74,8 @@ interface Mapa {
   data: number;
   descricao: number[];
   valor: number | null;
+  /** "Valor total" quando também há "Valor": usado só nas linhas em que "Valor" está vazio. */
+  valorReserva: number | null;
   credito: number | null;
   debito: number | null;
   tipo: number | null;
@@ -80,6 +83,9 @@ interface Mapa {
   pessoa: boolean;
   titulos: string[];
 }
+
+const ehVencimento = (c: Celula | undefined) => /^(data (de |do )?)?(vencimentos?|venc|vcto|vencto|due date)\b/.test(chave(c));
+const ehTotal = (c: Celula | undefined) => /\btotal\b/.test(chave(c));
 
 function acharCabecalho(linhas: Celula[][]): Mapa | null {
   let melhor: Mapa | null = null;
@@ -97,10 +103,15 @@ function acharCabecalho(linhas: Celula[][]): Mapa | null {
     });
     if (!cols.data || !(cols.valor || cols.credito || cols.debito) || pontos <= melhorPontos) continue;
     const titulos = linha.map((c) => textoDe(c).trim());
-    // "Data" sozinha vence "Dia" ou "Data contábil"
-    const data = cols.data.find((j) => chave(linha[j]) === "data") ?? cols.data[0]!;
+    // "Data" sozinha vence "Dia" ou "Data contábil"; o vencimento só é usado quando não há outra data
+    const data = cols.data.find((j) => chave(linha[j]) === "data")
+      ?? cols.data.find((j) => !ehVencimento(linha[j])) ?? cols.data[0]!;
+    // "Valor" vence "Valor total" (o total fica de reserva para as linhas sem "Valor")
+    const valores = cols.valor ?? [];
+    const valor = valores.find((j) => !ehTotal(linha[j])) ?? valores[0] ?? null;
+    const valorReserva = valores.find((j) => j !== valor) ?? null;
     melhor = {
-      linha: i, data, descricao: cols.descricao ?? [], valor: cols.valor?.[0] ?? null,
+      linha: i, data, descricao: cols.descricao ?? [], valor, valorReserva,
       credito: cols.credito?.[0] ?? null, debito: cols.debito?.[0] ?? null, tipo: cols.tipo?.[0] ?? null,
       documento: cols.documento?.[0] ?? null, pessoa, titulos,
     };
@@ -235,6 +246,7 @@ export function lerExtratoDeAbas(abas: Aba[], arquivo = ""): ResultadoPlanilha {
       let valor: number | null = null;
       if (mapa.valor !== null) {
         valor = centavosCelula(linha[mapa.valor]);
+        if (valor === null && mapa.valorReserva !== null) valor = centavosCelula(linha[mapa.valorReserva]);
         const sinal = sinalDoTipo(mapa.tipo === null ? null : linha[mapa.tipo]);
         if (valor !== null && sinal) valor = sinal * Math.abs(valor);
       }
@@ -260,7 +272,8 @@ export function lerExtratoDeAbas(abas: Aba[], arquivo = ""): ResultadoPlanilha {
 
     const usados = [`data “${mapa.titulos[mapa.data]}”`];
     if (mapa.descricao.length) usados.push(`descrição ${mapa.descricao.map((j) => `“${mapa.titulos[j]}”`).join(" + ")}`);
-    if (mapa.valor !== null) usados.push(`valor “${mapa.titulos[mapa.valor]}”`);
+    if (mapa.valor !== null) usados.push(`valor “${mapa.titulos[mapa.valor]}”`
+      + (mapa.valorReserva !== null ? ` (ou “${mapa.titulos[mapa.valorReserva]}” quando vazio)` : ""));
     if (mapa.credito !== null) usados.push(`crédito “${mapa.titulos[mapa.credito]}”`);
     if (mapa.debito !== null) usados.push(`débito “${mapa.titulos[mapa.debito]}”`);
     if (mapa.tipo !== null && mapa.valor !== null) usados.push(`crédito/débito “${mapa.titulos[mapa.tipo]}”`);

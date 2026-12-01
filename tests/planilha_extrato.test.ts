@@ -88,6 +88,30 @@ describe("planilha de extrato", () => {
     ]);
   });
 
+  it("Vencimento, Valor, Valor total e Descrição: vencimento é a data; Valor, com Valor total de reserva", async () => {
+    const r = await ler([{ nome: "Contas", linhas: [
+      ["Vencimento", "Valor", "Valor Total", "Descrição"],
+      [dia(5), "1.200,00", "3.600,00", "Aluguel do equipamento 1/3"],
+      ["10/11/2026", 350.5, 350.5, "Material odontológico"],
+      ["15/11/2026", null, "-89,90", "Tarifa"],
+    ] }]);
+    expect(resumo(r.contas[0]!.lancamentos)).toEqual([
+      ["2026-11-05", 120000, "Aluguel do equipamento 1/3"], ["2026-11-10", 35050, "Material odontológico"],
+      ["2026-11-15", -8990, "Tarifa"],
+    ]);
+    expect(r.detalhes[0]).toContain("data “Vencimento”");
+    expect(r.detalhes[0]).toContain("valor “Valor” (ou “Valor Total” quando vazio)");
+    expect(r.detalhes[0]).toContain("descrição “Descrição”");
+  });
+
+  it("com Data e Vencimento, a data do lançamento vence o vencimento", async () => {
+    const r = await ler([{ nome: "Extrato", linhas: [
+      ["Vencimento", "Data", "Descrição", "Valor"],
+      [dia(20), dia(3), "Boleto pago", -100],
+    ] }]);
+    expect(resumo(r.contas[0]!.lancamentos)).toEqual([["2026-11-03", -10000, "Boleto pago"]]);
+  });
+
   it("Entrada e Saída, duas datas e duas descrições (jeito C6)", async () => {
     const r = await ler([{ nome: "Extrato", linhas: [
       ["Data Lançamento", "Data Contábil", "Título", "Descrição", "Entrada(R$)", "Saída(R$)", "Saldo do Dia(R$)"],
